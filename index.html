@@ -5,10 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Timetable</title>
 <style>
-  :root{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#646a82;--line:#e4e6f0;--field:#f8f9fd;--accent:#5b4ce6;--warn:#fff3dc;--warnline:#e99a17}
-  @media (prefers-color-scheme:dark){:root{--bg:#10121b;--card:#1a1d2a;--text:#eef0f8;--muted:#a0a6bd;--line:#2c3042;--field:#222636;--warn:#3a2e18}}
+  :root{color-scheme:light;--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#646a82;--line:#e4e6f0;--field:#f8f9fd;--accent:#5b4ce6;--warn:#fff3dc;--warnline:#e99a17}
+  html[data-theme=dark]{--bg:#10121b;--card:#1a1d2a;--text:#eef0f8;--muted:#a0a6bd;--line:#2c3042;--field:#222636;--warn:#3a2e18;color-scheme:dark}
+  html[data-contrast=on]{--muted:var(--text);--line:var(--text);--accent:#2b1fb0}
+  html[data-contrast=on] header{background:#1d1470}
+  html[data-size=large]{font-size:118.75%}
+  html[data-size=xlarge]{font-size:137.5%}
+  html[data-spacing=on] body{letter-spacing:.05em;word-spacing:.12em;line-height:1.8}
+  html[data-motion=off] *{transition:none!important}
+  [hidden]{display:none!important}
+  header nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  header button{background:rgba(0,0,0,.25);color:#fff}
+  dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--card);color:var(--text)}
+  dialog::backdrop{background:rgba(10,10,25,.6)}
+  input[type=checkbox]{width:auto;margin:0 8px 0 0}
+  #hello{color:#fff;margin:0 0 8px;line-height:1.4}
+  h2 span{flex-shrink:0}
+  .badge{font-size:.7rem;padding:3px 10px;border-radius:99px;background:var(--warn);color:var(--text);border:1px solid var(--warnline)}
   *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.5;color-scheme:light dark}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.5;}
   header{background:linear-gradient(135deg,#4f46e5,#8b5cf6 60%,#d0589f);color:#fff;padding:40px 16px 72px}
   header div,main{max-width:820px;margin:auto}
   h1{margin:0;font-size:2rem;letter-spacing:-.02em}
@@ -32,32 +47,74 @@
 </style>
 </head>
 <body>
-<header><div><h1>School Timetable</h1><p>Add your lessons, check them, and send them to your calendar.</p></div></header>
+<header><div><h1>School Timetable</h1><p>Add your lessons, check them, and send them to your calendar.</p>
+<nav id="nav" hidden><button id="themeBtn">Dark mode</button><button id="openSettings">Settings</button><button id="openTutorial">Tutorial</button></nav></div></header>
 <main>
 
+<section id="signup" hidden>
+  <h2>Create your profile</h2>
+  <p>Your profile is saved only in this browser. It isn't an online account, so there's no password.</p>
+  <form id="signupForm">
+    <label>Your first name<input id="name" required maxlength="40" pattern=".*\S.*" autocomplete="given-name"></label>
+    <label>School (optional)<input id="school" maxlength="80"></label>
+    <button>Sign up</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+<p id="hello"></p>
+
 <section>
-  <h2><span>1</span>Add from a photo (optional)</h2>
-  <label>Claude API key (only use on your own device)<br><input id="key" type="password" autocomplete="off"></label>
-  <label>Timetable photo<br><input id="photo" type="file" accept="image/*"></label>
+  <h2><span>1</span>Add your Claude API key <b class="badge">Required</b></h2>
+  <p>Photo reading needs your own key from <a href="https://console.anthropic.com" target="_blank" rel="noopener" style="color:inherit">console.anthropic.com</a>. It costs money to use, and you must be 18 or over to have one. Never share it.</p>
+  <label>Claude API key<input id="key" type="password" autocomplete="off"></label>
+  <label><input id="remember" type="checkbox">Remember my key (only on your own device)</label>
+  <p id="keyStatus" role="status"></p>
+</section>
+
+<section>
+  <h2><span>2</span>Read a photo</h2>
+  <label>Timetable photo<input id="photo" type="file" accept="image/*"></label>
   <button id="read">Read photo</button>
   <p id="status" role="status"></p>
 </section>
 
 <section>
-  <h2><span>2</span>Check your lessons</h2>
+  <h2><span>3</span>Check your lessons</h2>
   <p>Highlighted lessons clash. Changes save automatically in this browser.</p>
   <div id="list"></div>
   <p><button id="add">Add lesson</button> <button id="clear" class="quiet">Delete all</button></p>
 </section>
 
 <section>
-  <h2><span>3</span>Export to your calendar</h2>
+  <h2><span>4</span>Export to your calendar</h2>
   <label>First day of term (its week counts as week A)<br><input id="from" type="date"></label>
   <label>Last day of term<br><input id="to" type="date"></label>
   <button id="export">Download .ics file</button>
 </section>
 
+</div>
 </main>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <h2 id="setTitle">Settings</h2>
+  <label>Theme<select id="theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <h3>Accessibility</h3>
+  <label>Text size<select id="size"><option value="normal">Normal</option><option value="large">Large</option><option value="xlarge">Extra large</option></select></label>
+  <label><input id="contrast" type="checkbox">High contrast</label>
+  <label><input id="spacing" type="checkbox">Wider text spacing</label>
+  <label><input id="motion" type="checkbox">Reduce motion</label>
+  <h3>Your data</h3>
+  <p><button id="forgetKey" class="quiet">Forget API key</button> <button id="reset" class="quiet">Delete my profile</button></p>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+
+<dialog id="tutorial" aria-labelledby="tutTitle">
+  <h2 id="tutTitle"></h2>
+  <p id="tutText"></p>
+  <p id="tutCount"></p>
+  <button id="back" class="quiet">Back</button> <button id="next">Next</button> <button id="skip" class="quiet">Skip</button>
+</dialog>
 
 <script>
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -131,7 +188,8 @@ async function toBase64(file) {
 
 $("read").onclick = async () => {
   const file = $("photo").files[0], key = $("key").value.trim();
-  if (!file || !key) { $("status").textContent = "Add your API key and choose a photo first."; return; }
+  if (!key) { $("status").textContent = "Complete step 1 first: add your API key."; $("key").focus(); return; }
+  if (!file) { $("status").textContent = "Choose a photo first."; return; }
   $("read").disabled = true;
   $("status").textContent = "Reading the timetable...";
   try {
@@ -205,6 +263,86 @@ $("export").onclick = () => {
   if (skipped) alert(skipped + " incomplete lessons were left out.");
 };
 
+// Profile, settings and tutorial
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const forget = k => { try { localStorage.removeItem(k); } catch {} };
+
+let profile = read("profile", null);
+const prefs = Object.assign({ theme: "system", size: "normal", contrast: false, spacing: false, motion: false }, read("prefs", {}));
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+
+function applyPrefs() {
+  const d = document.documentElement.dataset;
+  const dark = prefs.theme === "dark" || (prefs.theme === "system" && darkQuery.matches);
+  d.theme = dark ? "dark" : "light";
+  d.size = prefs.size;
+  d.contrast = prefs.contrast ? "on" : "off";
+  d.spacing = prefs.spacing ? "on" : "off";
+  d.motion = prefs.motion ? "off" : "on";
+  $("themeBtn").textContent = dark ? "Light mode" : "Dark mode";
+  $("theme").value = prefs.theme;
+  $("size").value = prefs.size;
+  for (const k of ["contrast", "spacing", "motion"]) $(k).checked = prefs[k];
+}
+function setPref(k, v) { prefs[k] = v; write("prefs", prefs); applyPrefs(); }
+for (const k of ["theme", "size"]) $(k).onchange = e => setPref(k, e.target.value);
+for (const k of ["contrast", "spacing", "motion"]) $(k).onchange = e => setPref(k, e.target.checked);
+darkQuery.addEventListener("change", applyPrefs);
+$("themeBtn").onclick = () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+$("openSettings").onclick = () => $("settings").showModal();
+
+function keyState() {
+  const has = !!$("key").value.trim();
+  $("keyStatus").textContent = has ? "Key added. You can read a photo." : "Not done yet. You can still add lessons by hand in step 3.";
+  if (has && $("remember").checked) write("apiKey", $("key").value.trim()); else forget("apiKey");
+}
+$("key").value = read("apiKey", "");
+$("remember").checked = !!$("key").value;
+$("key").oninput = $("remember").onchange = keyState;
+$("forgetKey").onclick = () => { $("key").value = ""; $("remember").checked = false; keyState(); };
+
+const STEPS = [
+  ["Welcome", "This app turns your school timetable into calendar events. Here is how it works."],
+  ["1. Add your API key", "This is required for reading photos. Get a key from console.anthropic.com."],
+  ["2. Read a photo", "Choose a clear, straight photo of your timetable and press Read photo."],
+  ["3. Check your lessons", "Fix any mistakes. You can also add lessons by hand. Highlighted lessons clash."],
+  ["4. Export", "Pick your term dates and download the file, then import it into your calendar."]
+];
+let step = 0;
+function showStep() {
+  [$("tutTitle").textContent, $("tutText").textContent] = STEPS[step];
+  $("tutCount").textContent = `${step + 1} of ${STEPS.length}`;
+  $("back").disabled = step === 0;
+  $("next").textContent = step === STEPS.length - 1 ? "Finish" : "Next";
+}
+function startTutorial() { step = 0; showStep(); $("tutorial").showModal(); }
+$("openTutorial").onclick = startTutorial;
+$("back").onclick = () => { step--; showStep(); };
+$("next").onclick = () => { if (step === STEPS.length - 1) $("tutorial").close(); else { step++; showStep(); } };
+$("skip").onclick = () => $("tutorial").close();
+
+function showPage() {
+  $("signup").hidden = !!profile;
+  $("app").hidden = $("nav").hidden = !profile;
+  if (profile) $("hello").textContent = `Hi ${profile.name}${profile.school ? " from " + profile.school : ""}.`;
+}
+$("signupForm").onsubmit = e => {
+  e.preventDefault();
+  profile = { name: $("name").value.trim(), school: $("school").value.trim() };
+  write("profile", profile);
+  showPage();
+  startTutorial();
+};
+$("reset").onclick = () => {
+  if (!confirm("Delete your profile, lessons, settings and saved key from this browser?")) return;
+  ["profile", "lessons", "prefs", "apiKey"].forEach(forget);
+  location.reload();
+};
+
+applyPrefs();
+keyState();
+showPage();
 render();
 </script>
 </body>
