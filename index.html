@@ -62,6 +62,8 @@
   .days h3{font-size:.95rem;margin:4px 0 8px}
   .slot{border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.85rem;background:hsl(var(--hue) 70% 90%);color:#14172a;border-left:5px solid hsl(var(--hue) 60% 40%);overflow-wrap:anywhere}
   .slot b{display:block;font-size:.95rem}
+  .slider{margin:0;align-self:center}
+  .slider input{padding:0;margin:4px 0 0;border:0;background:none;accent-color:var(--accent)}
   .slot.free{background:transparent;color:var(--muted);border:1px dashed var(--line)}
   .done{text-decoration:line-through;opacity:.65}
   @media (min-width:900px){
@@ -282,19 +284,29 @@ function render() {
       el.onchange = () => { l[f] = el.value; save(); highlight(); };
       row.append(el);
     }
-    const pick = document.createElement("select");
+    const slider = document.createElement("label");
+    slider.className = "slider";
+    const text = document.createElement("span"), pick = document.createElement("input");
+    pick.type = "range";
+    pick.min = 0;
+    pick.max = Math.max(periods.length, Number(l.period) || 0);
+    pick.value = periodOf(l) || 0;
     pick.setAttribute("aria-label", "period");
-    pick.add(new Option("No period", ""));
-    const most = Math.max(10, periods.length, l.period || 0);
-    for (let n = 1; n <= most; n++) pick.add(new Option(`Period ${n}`, n));
-    pick.value = periodOf(l);
+    const show = () => {
+      text.textContent = Number(pick.value) ? `Period ${pick.value}` : "No period";
+      pick.setAttribute("aria-valuetext", text.textContent);
+    };
+    show();
+    pick.oninput = show;
     pick.onchange = () => {
-      l.period = pick.value;
+      l.period = Number(pick.value) ? pick.value : "";
       const p = periods[pick.value - 1];
       if (p) { l.start = p.start; l.end = p.end; }
       save(); render();
+      $("list").children[i].querySelector("[type=range]").focus();
     };
-    row.append(pick);
+    slider.append(text, pick);
+    row.append(slider);
     const del = document.createElement("button");
     del.textContent = "Remove";
     del.className = "quiet";
@@ -522,7 +534,7 @@ $("signupForm").onsubmit = e => {
 };
 $("reset").onclick = () => {
   if (!confirm("Delete your profile, lessons, settings and saved key from this browser?")) return;
-  ["profile", "lessons", "prefs", "apiKey", "geminiKey", "provider", "term", "holidays", "periods", "homework"].forEach(forget);
+  ["profile", "lessons", "prefs", "apiKey", "geminiKey", "provider", "term", "holidays", "periods", "periodsUpdated", "homework"].forEach(forget);
   location.reload();
 };
 
@@ -538,6 +550,8 @@ const DEFAULT_PERIODS = [
   { start: "13:15", end: "14:05" }, { start: "14:05", end: "14:55" },
   { start: "15:00", end: "15:25" }
 ];
+// Move older saved period lists onto these times, once
+if (!read("periodsUpdated", false)) { forget("periods"); write("periodsUpdated", true); }
 periods = read("periods", DEFAULT_PERIODS);
 if (!Array.isArray(periods) || !periods.length) periods = DEFAULT_PERIODS.slice();
 
