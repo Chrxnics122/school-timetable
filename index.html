@@ -156,6 +156,9 @@
 
 <section id="exportCard">
   <h2><span>3</span>Export to your calendar</h2>
+  <label>Fill in the dates from a term calendar (picture)<input id="calPhoto" type="file" accept="image/*,.heic,.heif"></label>
+  <button id="readCal">Read term dates</button>
+  <p id="calStatus" role="status"></p>
   <label>First day of term (its week counts as week A)<br><input id="from" type="date"></label>
   <label>Last day of term<br><input id="to" type="date"></label>
   <h3>Half-terms and holidays</h3>
@@ -322,7 +325,7 @@ async function toBase64(file) {
 
 const PROMPT = 'This is a school timetable. Reply with only a JSON array, one object per lesson, with keys subject, day (full English name), start and end (24-hour HH:MM), room, teacher, week ("A", "B" or "Every week"). Use "" for anything you cannot read. Do not guess.';
 
-async function askClaude(key, image) {
+async function askClaude(key, image, prompt) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -336,7 +339,7 @@ async function askClaude(key, image) {
       max_tokens: 16000,
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
-        { type: "text", text: PROMPT }
+        { type: "text", text: prompt }
       ]}]
     })
   });
@@ -345,13 +348,13 @@ async function askClaude(key, image) {
   return data.content.filter(b => b.type === "text").map(b => b.text).join("");
 }
 
-async function askGemini(key, image) {
+async function askGemini(key, image, prompt) {
   const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({ contents: [{ parts: [
       { inline_data: { mime_type: "image/jpeg", data: image } },
-      { text: PROMPT }
+      { text: prompt }
     ]}]})
   });
   const data = await res.json();
@@ -367,7 +370,7 @@ $("read").onclick = async () => {
   $("status").textContent = "Reading the timetable...";
   try {
     const image = await toBase64(file);
-    const text = $("provider").value === "gemini" ? await askGemini(key, image) : await askClaude(key, image);
+    const text = $("provider").value === "gemini" ? await askGemini(key, image, PROMPT) : await askClaude(key, image, PROMPT);
     const found = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)).map(clean);
     const id = l => FIELDS.map(f => l[f].toLowerCase()).join("|");
     const have = new Set(lessons.map(id));
@@ -612,6 +615,41 @@ for (const k of ["from", "to"]) {
 }
 $("showWeek").value = weekLetter(today()) || "A";
 $("showWeek").onchange = drawGrid;
+const CAL_PROMPT = `This is a school or university term dates calendar. Use its key or legend to work out what each colour and circle means. Every holiday, bank holiday, inset or training day is a day with no lessons, including days that are coloured as school days but circled as inset days. Check every month for circles. Reply with only a JSON object: {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "holidays": [{"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}]}. "from" is the first day with lessons and "to" is the last. "holidays" lists every range of weekdays with no lessons between them, merging ranges separated only by a weekend. Do not guess dates you cannot see.`;
+
+// Only accept real dates from the reply
+const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(ms(v)) && iso(ms(v)) === v;
+
+$("readCal").onclick = async () => {
+  const file = $("calPhoto").files[0], key = keyBox().value.trim();
+  if (!key) { $("calStatus").textContent = "Add your API key in Settings first."; $("settings").showModal(); keyBox().focus(); return; }
+  if (!file) { $("calStatus").textContent = "Choose a picture of the calendar first."; return; }
+  $("readCal").disabled = true;
+  $("calStatus").textContent = "Reading the calendar...";
+  try {
+    const image = await toBase64(file);
+    const text = $("provider").value === "gemini" ? await askGemini(key, image, CAL_PROMPT) : await askClaude(key, image, CAL_PROMPT);
+    const found = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    const valid = r => r && isDate(r.from) && isDate(r.to) && r.from <= r.to;
+    if (!valid(found) || !Array.isArray(found.holidays)) throw new Error("no term dates were found in that picture.");
+    const days = found.holidays.filter(valid).map(h => ({ from: h.from, to: h.to })).sort((a, b) => a.from.localeCompare(b.from));
+    if (!confirm(`Found term from ${nice(ms(found.from))} to ${nice(ms(found.to))} with ${days.length} breaks. Replace your current dates?`)) {
+      $("calStatus").textContent = "Nothing changed.";
+    } else {
+      term = { from: found.from, to: found.to };
+      holidays = days;
+      write("term", term); write("holidays", holidays);
+      $("from").value = term.from; $("to").value = term.to;
+      $("showWeek").value = weekLetter(today()) || "A";
+      drawHolidays(); refresh();
+      $("calStatus").textContent = "Dates added. Check each one below against your calendar.";
+    }
+  } catch (e) {
+    $("calStatus").textContent = "Couldn't read it: " + e.message;
+  }
+  $("readCal").disabled = false;
+};
+
 $("addHoliday").onclick = () => {
   const from = $("hFrom").value, to = $("hTo").value || from;
   if (!from || to < from) { alert("Choose when the holiday starts and ends."); return; }
