@@ -269,11 +269,30 @@ function highlight() {
     row.classList.toggle("clash", lessons.some(o => clashes(lessons[i], o))));
 }
 
+// One dropdown of school times; keeps any other time a lesson already has
+function timePicker(l) {
+  const box = document.createElement("select");
+  box.setAttribute("aria-label", "time");
+  const times = periods.map(p => `${p.start}-${p.end}`);
+  const current = l.start && l.end ? `${l.start}-${l.end}` : "";
+  box.add(new Option("Pick a time", ""));
+  for (const t of new Set([...times, current].filter(Boolean))) box.add(new Option(t.replace("-", " to "), t));
+  box.value = current;
+  box.onchange = () => {
+    [l.start, l.end] = box.value ? box.value.split("-") : ["", ""];
+    l.period = box.value ? String(times.indexOf(box.value) + 1 || "") : "";
+    save(); render();
+  };
+  return box;
+}
+
 function render() {
   $("list").replaceChildren(...lessons.map((l, i) => {
     const row = document.createElement("div");
     row.className = "lesson";
     for (const f of FIELDS) {
+      if (f === "end") continue;
+      if (f === "start") { row.append(timePicker(l)); continue; }
       const options = f === "day" ? DAYS : f === "week" ? ["Every week","A","B"] : null;
       const el = document.createElement(options ? "select" : "input");
       if (options) options.forEach(o => el.add(new Option(o, o)));
