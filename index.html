@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Timetable</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:auto;padding:16px;background:#f6f7fb;color:#1c2030}
+  section{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px}
+  h2{font-size:1.1rem;margin-top:0}
+  input,select,button{font:inherit;padding:8px;border:1px solid #c5c9d6;border-radius:8px;max-width:100%;box-sizing:border-box}
+  button{background:#3b5bdb;color:#fff;border:0;cursor:pointer}
+  .lesson{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;padding:10px 0;border-bottom:1px solid #e3e5ee}
+  .clash{background:#fff0d6}
+  label{display:block;margin:8px 0}
+</style>
+</head>
+<body>
+<h1>School Timetable</h1>
+
+<section>
+  <h2>1. Add from a photo (optional)</h2>
+  <label>Claude API key (only use on your own device)<br><input id="key" type="password" autocomplete="off"></label>
+  <label>Timetable photo<br><input id="photo" type="file" accept="image/*"></label>
+  <button id="read">Read photo</button>
+  <p id="status" role="status"></p>
+</section>
+
+<section>
+  <h2>2. Check your lessons</h2>
+  <p>Highlighted lessons clash. Changes save automatically in this browser.</p>
+  <div id="list"></div>
+  <p><button id="add">Add lesson</button> <button id="clear">Delete all</button></p>
+</section>
+
+<section>
+  <h2>3. Export to your calendar</h2>
+  <label>First day of term (its week counts as week A)<br><input id="from" type="date"></label>
+  <label>Last day of term<br><input id="to" type="date"></label>
+  <button id="export">Download .ics file</button>
+</section>
+
+<script>
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const FIELDS = ["subject","day","start","end","room","teacher","week"];
+const $ = id => document.getElementById(id);
+
+let lessons = [];
+try { lessons = JSON.parse(localStorage.getItem("lessons")) || []; } catch {}
+const save = () => { try { localStorage.setItem("lessons", JSON.stringify(lessons)); } catch {} };
+
+// Tidy up a lesson so times are always HH:MM
+function clean(l) {
+  const time = t => /^\d{1,2}:\d{2}$/.test(t) ? t.padStart(5, "0") : "";
+  return {
+    subject: String(l.subject || ""),
+    day: DAYS.includes(l.day) ? l.day : "Monday",
+    start: time(l.start), end: time(l.end),
+    room: String(l.room || ""), teacher: String(l.teacher || ""),
+    week: ["A","B"].includes(l.week) ? l.week : "Every week"
+  };
+}
+
+const clashes = (a, b) => a !== b && a.day === b.day &&
+  (a.week === b.week || a.week === "Every week" || b.week === "Every week") &&
+  a.start < b.end && b.start < a.end;
+
+function highlight() {
+  [...$("list").children].forEach((row, i) =>
+    row.classList.toggle("clash", lessons.some(o => clashes(lessons[i], o))));
+}
+
+function render() {
+  $("list").replaceChildren(...lessons.map((l, i) => {
+    const row = document.createElement("div");
+    row.className = "lesson";
+    for (const f of FIELDS) {
+      const options = f === "day" ? DAYS : f === "week" ? ["Every week","A","B"] : null;
+      const el = document.createElement(options ? "select" : "input");
+      if (options) options.forEach(o => el.add(new Option(o, o)));
+      else el.type = (f === "start" || f === "end") ? "time" : "text";
+      el.value = l[f];
+      el.placeholder = f;
+      el.setAttribute("aria-label", f);
+      el.onchange = () => { l[f] = el.value; save(); highlight(); };
+      row.append(el);
+    }
+    const del = document.createElement("button");
+    del.textContent = "Remove";
+    del.onclick = () => { lessons.splice(i, 1); save(); render(); };
+    row.append(del);
+    return row;
+  }));
+  highlight();
+}
+
+$("add").onclick = () => { lessons.push(clean({})); save(); render(); };
+$("clear").onclick = () => {
+  if (confirm("Delete every lesson?")) { lessons = []; save(); render(); }
+};
+
+// Shrink the photo so it uploads quickly
+async function toBase64(file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = img.width * scale; c.height = img.height * scale;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+}
+
+$("read").onclick = async () => {
+  const file = $("photo").files[0], key = $("key").value.trim();
+  if (!file || !key) { $("status").textContent = "Add your API key and choose a photo first."; return; }
+  $("read").disabled = true;
+  $("status").textContent = "Reading the timetable...";
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-5-5",
+        max_tokens: 16000,
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await toBase64(file) } },
+          { type: "text", text: 'This is a school timetable. Reply with only a JSON array, one object per lesson, with keys subject, day (full English name), start and end (24-hour HH:MM), room, teacher, week ("A", "B" or "Every week"). Use "" for anything you cannot read. Do not guess.' }
+        ]}]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || res.status);
+    const text = data.content.filter(b => b.type === "text").map(b => b.text).join("");
+    const found = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)).map(clean);
+    const id = l => FIELDS.map(f => l[f].toLowerCase()).join("|");
+    const have = new Set(lessons.map(id));
+    const fresh = found.filter(l => !have.has(id(l)));
+    lessons.push(...fresh);
+    save(); render();
+    $("status").textContent = `Added ${fresh.length} lessons, skipped ${found.length - fresh.length} already saved. Please check them.`;
+  } catch (e) {
+    $("status").textContent = "Couldn't read it: " + e.message;
+  }
+  $("read").disabled = false;
+};
+
+$("export").onclick = () => {
+  const from = $("from").valueAsNumber, to = $("to").valueAsNumber;
+  if (!(from <= to)) { alert("Choose the first and last day of term."); return; }
+  const DAY = 86400000;
+  const monday = from - ((new Date(from).getUTCDay() + 6) % 7) * DAY;
+  const stamp = ms => new Date(ms).toISOString().slice(0, 10).replaceAll("-", "");
+  const esc = s => s.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+  const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//School Timetable//EN"];
+  let count = 0, skipped = 0;
+  for (const l of lessons) {
+    if (!l.subject || !l.start || !l.end || l.end <= l.start) { skipped++; continue; }
+    const gap = l.week === "Every week" ? 1 : 2;
+    let date = monday + (DAYS.indexOf(l.day) + (l.week === "B" ? 7 : 0)) * DAY;
+    while (date < from) date += gap * 7 * DAY;
+    if (date > to) continue;
+    const at = t => stamp(date) + "T" + t.replace(":", "") + "00";
+    out.push("BEGIN:VEVENT",
+      "UID:" + encodeURIComponent([l.subject, l.day, l.start, l.week].join("-")) + "@timetable",
+      "DTSTAMP:" + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""),
+      "DTSTART:" + at(l.start),
+      "DTEND:" + at(l.end),
+      `RRULE:FREQ=WEEKLY;INTERVAL=${gap};UNTIL=${stamp(to)}T235959`,
+      "SUMMARY:" + esc(l.subject),
+      "LOCATION:" + esc(l.room),
+      "DESCRIPTION:" + esc(l.teacher),
+      "END:VEVENT");
+    count++;
+  }
+  if (!count) { alert("No complete lessons fall within those dates."); return; }
+  out.push("END:VCALENDAR");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([out.join("\r\n") + "\r\n"], { type: "text/calendar" }));
+  a.download = "timetable.ics";
+  a.click();
+  if (skipped) alert(skipped + " incomplete lessons were left out.");
+};
+
+render();
+</script>
+</body>
+</html>
