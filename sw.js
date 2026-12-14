@@ -1,7 +1,7 @@
-const CACHE = "timetable-v1";
+const CACHE = "timetable-v2";
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.add("./")));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"])));
 });
 
 // Try the network first so updates appear; fall back to the saved copy

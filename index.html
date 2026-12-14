@@ -7,6 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Timetable">
 <title>School Timetable</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#4338ca">
 <style>
   :root{color-scheme:light;--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#646a82;--line:#e4e6f0;--field:#f8f9fd;--accent:#5b4ce6;--warn:#fff3dc;--warnline:#e99a17}
   html[data-theme=dark]{--bg:#10121b;--card:#1a1d2a;--text:#eef0f8;--muted:#a0a6bd;--line:#2c3042;--field:#222636;--warn:#3a2e18;color-scheme:dark}
@@ -261,6 +265,9 @@
   <label>Google Gemini API key<input id="geminiKey" type="password" autocomplete="off"></label>
   <label><input id="remember" type="checkbox">Remember my keys (only on your own device)</label>
   <p id="keyStatus" role="status"></p>
+  <h3>Get the app</h3>
+  <p id="installHelp"></p>
+  <p><button type="button" id="install" hidden>Install app</button></p>
   <h3>Your data</h3>
   <p><button id="forgetKey" class="quiet">Forget API keys</button> <button id="reset" class="quiet">Delete my profile</button></p>
   <form method="dialog"><button>Done</button></form>
@@ -935,6 +942,21 @@ $("restore").onchange = async () => {
   } catch { alert("That isn't a timetable backup file."); }
   finally { $("restore").value = ""; }
 };
+
+// Installing
+let installEvent = null;
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+$("installHelp").textContent = installed ? "You're using the installed app."
+  : isApple ? "In Safari, tap Share, then Add to Home Screen."
+  : "Use the Install button if it appears, or your browser menu's Install or Add to Home screen option.";
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; $("install").hidden = false; });
+$("install").onclick = async () => {
+  if (!installEvent) return;
+  await installEvent.prompt();
+  installEvent = null; $("install").hidden = true;
+};
+addEventListener("appinstalled", () => { $("install").hidden = true; $("installHelp").textContent = "App installed."; });
 
 // Works offline: newest version when online, saved copy when not
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
