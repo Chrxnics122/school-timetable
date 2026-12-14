@@ -5,21 +5,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Timetable</title>
 <style>
-  body{font-family:system-ui,sans-serif;max-width:760px;margin:auto;padding:16px;background:#f6f7fb;color:#1c2030}
-  section{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px}
-  h2{font-size:1.1rem;margin-top:0}
-  input,select,button{font:inherit;padding:8px;border:1px solid #c5c9d6;border-radius:8px;max-width:100%;box-sizing:border-box}
-  button{background:#3b5bdb;color:#fff;border:0;cursor:pointer}
-  .lesson{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;padding:10px 0;border-bottom:1px solid #e3e5ee}
-  .clash{background:#fff0d6}
-  label{display:block;margin:8px 0}
+  :root{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#646a82;--line:#e4e6f0;--field:#f8f9fd;--accent:#5b4ce6;--warn:#fff3dc;--warnline:#e99a17}
+  @media (prefers-color-scheme:dark){:root{--bg:#10121b;--card:#1a1d2a;--text:#eef0f8;--muted:#a0a6bd;--line:#2c3042;--field:#222636;--warn:#3a2e18}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.5;color-scheme:light dark}
+  header{background:linear-gradient(135deg,#4f46e5,#8b5cf6 60%,#d0589f);color:#fff;padding:40px 16px 72px}
+  header div,main{max-width:820px;margin:auto}
+  h1{margin:0;font-size:2rem;letter-spacing:-.02em}
+  header p{margin:4px 0 0;color:#fff;opacity:.92}
+  main{padding:0 16px 32px;margin-top:-44px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:18px;box-shadow:0 8px 28px rgba(30,30,80,.08)}
+  h2{font-size:1.1rem;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+  h2 span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem}
+  p{color:var(--muted)}
+  label{display:block;margin:12px 0;font-size:.85rem;font-weight:600;color:var(--muted)}
+  input,select{font:inherit;width:100%;min-width:0;margin-top:4px;padding:10px 12px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:10px}
+  button{font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;transition:filter .15s,transform .15s}
+  button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+  button:disabled{opacity:.55;cursor:wait}
+  button.quiet{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #a78bfa;outline-offset:1px}
+  .lesson{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:14px;margin-bottom:10px;border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:12px}
+  .lesson input,.lesson select{margin:0}
+  .clash{background:var(--warn);border-left-color:var(--warnline)}
+  #list:empty::after{content:"No lessons yet. Add one or read a photo.";display:block;text-align:center;padding:24px;color:var(--muted);border:2px dashed var(--line);border-radius:12px;margin-bottom:10px}
 </style>
 </head>
 <body>
-<h1>School Timetable</h1>
+<header><div><h1>School Timetable</h1><p>Add your lessons, check them, and send them to your calendar.</p></div></header>
+<main>
 
 <section>
-  <h2>1. Add from a photo (optional)</h2>
+  <h2><span>1</span>Add from a photo (optional)</h2>
   <label>Claude API key (only use on your own device)<br><input id="key" type="password" autocomplete="off"></label>
   <label>Timetable photo<br><input id="photo" type="file" accept="image/*"></label>
   <button id="read">Read photo</button>
@@ -27,18 +44,20 @@
 </section>
 
 <section>
-  <h2>2. Check your lessons</h2>
+  <h2><span>2</span>Check your lessons</h2>
   <p>Highlighted lessons clash. Changes save automatically in this browser.</p>
   <div id="list"></div>
-  <p><button id="add">Add lesson</button> <button id="clear">Delete all</button></p>
+  <p><button id="add">Add lesson</button> <button id="clear" class="quiet">Delete all</button></p>
 </section>
 
 <section>
-  <h2>3. Export to your calendar</h2>
+  <h2><span>3</span>Export to your calendar</h2>
   <label>First day of term (its week counts as week A)<br><input id="from" type="date"></label>
   <label>Last day of term<br><input id="to" type="date"></label>
   <button id="export">Download .ics file</button>
 </section>
+
+</main>
 
 <script>
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -87,6 +106,7 @@ function render() {
     }
     const del = document.createElement("button");
     del.textContent = "Remove";
+    del.className = "quiet";
     del.onclick = () => { lessons.splice(i, 1); save(); render(); };
     row.append(del);
     return row;
