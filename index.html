@@ -62,6 +62,7 @@
   .days h3{font-size:.95rem;margin:4px 0 8px}
   .slot{border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.85rem;background:hsl(var(--hue) 70% 90%);color:#14172a;border-left:5px solid hsl(var(--hue) 60% 40%);overflow-wrap:anywhere}
   .slot b{display:block;font-size:.95rem}
+  .slot.free{background:transparent;color:var(--muted);border:1px dashed var(--line)}
   .done{text-decoration:line-through;opacity:.65}
   @media (min-width:900px){
     #app:not([hidden]){display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);grid-template-rows:auto auto auto auto auto 1fr auto auto;column-gap:18px;align-items:start;grid-template-areas:"hello hello" "now now" "week week" "photo lessons" "export lessons" ". lessons" "hw hw" "backup backup"}
@@ -237,9 +238,25 @@ function clean(l) {
     day: DAYS.includes(l.day) ? l.day : "Monday",
     start: time(l.start), end: time(l.end),
     room: String(l.room || ""), teacher: String(l.teacher || ""),
-    week: ["A","B"].includes(l.week) ? l.week : "Every week"
+    week: ["A","B"].includes(l.week) ? l.week : "Every week",
+    period: /^[1-9]\d?$/.test(l.period) ? String(l.period) : ""
   };
 }
+
+// Lessons that only have a period number get that period's times
+function fillTimes() {
+  for (const l of lessons) {
+    const p = periods[l.period - 1];
+    if (p && !l.start && !l.end) { l.start = p.start; l.end = p.end; }
+  }
+}
+const periodOf = l => {
+  if (l.period) return l.period;
+  const n = periods.findIndex(p => p.start === l.start && p.end === l.end);
+  return n < 0 ? "" : String(n + 1);
+};
+const when = l => [periodOf(l) && "Period " + periodOf(l), l.start && l.end && `${l.start}-${l.end}`].filter(Boolean).join(", ") || "No time set";
+const order = (a, b) => (a.start && b.start && a.start.localeCompare(b.start)) || (periodOf(a) || 99) - (periodOf(b) || 99);
 
 const clashes = (a, b) => a !== b && a.day === b.day &&
   (a.week === b.week || a.week === "Every week" || b.week === "Every week") &&
@@ -265,16 +282,19 @@ function render() {
       el.onchange = () => { l[f] = el.value; save(); highlight(); };
       row.append(el);
     }
-    if (periods.length) {
-      const pick = document.createElement("select");
-      pick.setAttribute("aria-label", "period");
-      pick.add(new Option("Pick period", ""));
-      periods.forEach((p, n) => pick.add(new Option(`Period ${n + 1}`, n)));
-      const match = periods.findIndex(p => p.start === l.start && p.end === l.end);
-      pick.value = match < 0 ? "" : match;
-      pick.onchange = () => { const p = periods[pick.value]; if (p) { l.start = p.start; l.end = p.end; save(); render(); } };
-      row.append(pick);
-    }
+    const pick = document.createElement("select");
+    pick.setAttribute("aria-label", "period");
+    pick.add(new Option("No period", ""));
+    const most = Math.max(10, periods.length, l.period || 0);
+    for (let n = 1; n <= most; n++) pick.add(new Option(`Period ${n}`, n));
+    pick.value = periodOf(l);
+    pick.onchange = () => {
+      l.period = pick.value;
+      const p = periods[pick.value - 1];
+      if (p) { l.start = p.start; l.end = p.end; }
+      save(); render();
+    };
+    row.append(pick);
     const del = document.createElement("button");
     del.textContent = "Remove";
     del.className = "quiet";
@@ -323,7 +343,7 @@ async function toBase64(file) {
   return c.toDataURL("image/jpeg", 0.9).split(",")[1];
 }
 
-const PROMPT = 'This is a school timetable. Reply with only a JSON array, one object per lesson, with keys subject, day (full English name), start and end (24-hour HH:MM), room, teacher, week ("A", "B" or "Every week"). Use "" for anything you cannot read. Do not guess.';
+const PROMPT = 'This is a school timetable. Reply with only a JSON array, one object per lesson, with keys subject, day (full English name), start and end (24-hour HH:MM), room, teacher, week ("A", "B" or "Every week"), period (the period number as a string: use the number printed on the timetable, otherwise count lesson slots in order from 1, not counting registration, break or lunch). If a lesson slot on a school day is blank, include it with subject "Free period" and empty room and teacher. Do not add free periods for break, lunch, registration or weekends. Use "" for anything you cannot read. Do not guess.';
 
 async function askClaude(key, image, prompt) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -372,10 +392,11 @@ $("read").onclick = async () => {
     const image = await toBase64(file);
     const text = $("provider").value === "gemini" ? await askGemini(key, image, PROMPT) : await askClaude(key, image, PROMPT);
     const found = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)).map(clean);
-    const id = l => FIELDS.map(f => l[f].toLowerCase()).join("|");
+    const id = l => [...FIELDS.map(f => l[f].toLowerCase()), l.period || ""].join("|");
     const have = new Set(lessons.map(id));
     const fresh = found.filter(l => !have.has(id(l)));
     lessons.push(...fresh);
+    fillTimes();
     save(); render();
     $("status").textContent = `Added ${fresh.length} lessons, skipped ${found.length - fresh.length} already saved. Please check them.`;
   } catch (e) {
@@ -571,11 +592,12 @@ function drawGrid() {
   $("grid").replaceChildren(...days.map(day => {
     const col = make("div");
     col.append(make("h3", day));
-    const found = mine.filter(l => l.day === day).sort((a, b) => a.start.localeCompare(b.start));
+    const found = mine.filter(l => l.day === day).sort(order);
     for (const l of found) {
       const slot = make("div", undefined, "slot");
       slot.style.setProperty("--hue", [...l.subject.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
-      slot.append(make("b", l.subject), make("div", `${l.start || "?"}-${l.end || "?"}`), make("div", [l.room, l.teacher].filter(Boolean).join(", ")));
+      slot.append(make("b", l.subject), make("div", when(l)), make("div", [l.room, l.teacher].filter(Boolean).join(", ")));
+      if (/^free period$/i.test(l.subject)) slot.classList.add("free");
       col.append(slot);
     }
     if (!found.length) col.append(make("p", "Nothing yet"));
@@ -606,7 +628,7 @@ function drawHomework() {
 }
 function refresh() {
   drawGrid(); drawNow();
-  $("subjects").replaceChildren(...[...new Set(lessons.map(l => l.subject).filter(Boolean))].map(v => new Option(v)));
+  $("subjects").replaceChildren(...[...new Set(lessons.map(l => l.subject).filter(v => v && !/^free period$/i.test(v)))].map(v => new Option(v)));
 }
 
 for (const k of ["from", "to"]) {
@@ -662,7 +684,7 @@ $("addPeriod").onclick = () => {
   if (!start || !(end > start)) { alert("Enter a start time and a later end time."); return; }
   periods.push({ start, end }); periods.sort((a, b) => a.start.localeCompare(b.start));
   write("periods", periods); $("pStart").value = $("pEnd").value = "";
-  drawPeriods(); render();
+  fillTimes(); save(); drawPeriods(); render();
 };
 $("hwForm").onsubmit = e => {
   e.preventDefault();
