@@ -268,6 +268,9 @@
   <h3>Get the app</h3>
   <p id="installHelp"></p>
   <p><button type="button" id="install" hidden>Install app</button></p>
+  <p id="desktopLinks">Desktop app:
+    <a href="https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Mac.dmg" target="_blank" rel="noopener" style="color:inherit">Mac</a> or
+    <a href="https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Windows.exe" target="_blank" rel="noopener" style="color:inherit">Windows</a></p>
   <h3>Your data</h3>
   <p><button id="forgetKey" class="quiet">Forget API keys</button> <button id="reset" class="quiet">Delete my profile</button></p>
   <form method="dialog"><button>Done</button></form>
@@ -947,7 +950,9 @@ $("restore").onchange = async () => {
 let installEvent = null;
 const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-$("installHelp").textContent = installed ? "You're using the installed app."
+const desktopApp = location.protocol === "app:";
+$("desktopLinks").hidden = desktopApp;
+$("installHelp").textContent = installed || desktopApp ? "You're using the installed app."
   : isApple ? "In Safari, tap Share, then Add to Home Screen."
   : "Use the Install button if it appears, or your browser menu's Install or Add to Home screen option.";
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; $("install").hidden = false; });

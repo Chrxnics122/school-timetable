@@ -1,0 +1,25 @@
+{
+  "name": "school-timetable",
+  "productName": "School Timetable",
+  "version": "1.0.0",
+  "description": "Your school or university timetable",
+  "author": "Chrxnics122",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "prebuild": "node copy.js", "build": "electron-builder --publish never" },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "io.github.chrxnics122.schooltimetable",
+    "files": ["main.js", "package.json", "app/**"],
+    "icon": "../icons/icon-512.png",
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "category": "public.app-category.education",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "School-Timetable-Mac.${ext}"
+    },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64", "arm64"] }] },
+    "nsis": { "artifactName": "School-Timetable-Windows.${ext}" }
+  }
+}

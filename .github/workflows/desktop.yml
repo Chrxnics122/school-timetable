@@ -1,0 +1,62 @@
+name: Desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [index.html, sw.js, manifest.json, "vendor/**", "icons/**", "desktop/**", .github/workflows/desktop.yml]
+
+concurrency:
+  group: desktop
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Check the Mac app has both chips and a valid signature
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/mac-universal/School Timetable.app"
+          lipo -archs "$APP/Contents/MacOS/School Timetable" | grep x86_64 | grep arm64
+          codesign --verify --deep --strict "$APP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish the downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view desktop >/dev/null 2>&1 || gh release create desktop --target "$GITHUB_SHA" --title "Desktop app" --notes "Download the Mac (.dmg) or Windows (.exe) app below."
+          gh release upload desktop files/* --clobber
