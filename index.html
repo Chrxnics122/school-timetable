@@ -60,11 +60,28 @@
   #list{margin-top:10px}
   .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .days h3{font-size:.95rem;margin:4px 0 8px}
-  .slot{border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.85rem;background:hsl(var(--hue) 70% 90%);color:#14172a;border-left:5px solid hsl(var(--hue) 60% 40%);overflow-wrap:anywhere}
-  .slot b{display:block;font-size:.95rem}
-  .slider{margin:0;align-self:center}
-  .slider input{padding:0;margin:4px 0 0;border:0;background:none;accent-color:var(--accent)}
-  .slot.free{background:transparent;color:var(--muted);border:1px dashed var(--line)}
+  .tableWrap{overflow-x:auto;margin:6px -4px 0;padding:4px}
+  .tt{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed;min-width:640px}
+  .tt thead td,.tt tbody th{width:104px}
+  .tt thead th{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:6px;border-radius:99px}
+  .tt thead th.today{background:var(--accent);color:var(--on-accent,#fff)}
+  .tt tbody th{text-align:left;font-size:.85rem;vertical-align:middle;position:sticky;left:0;background:var(--card);z-index:1}
+  .tt small{display:block;font-weight:400;color:var(--muted);font-size:.75rem}
+  .tt td{vertical-align:top;height:1px}
+  button.slot{display:flex;flex-direction:column;justify-content:center;width:100%;min-height:76px;height:100%;padding:10px 12px;margin:0;text-align:left;font-weight:400;font-size:.78rem;border-radius:14px;box-shadow:0 2px 8px rgba(20,20,60,.1);overflow-wrap:anywhere}
+  button.slot+button.slot{margin-top:6px;height:auto}
+  .slot b{font-size:.92rem;line-height:1.25}
+  button.slot.free{background:transparent;color:var(--muted);border:2px dashed var(--line);box-shadow:none}
+  button.add{width:100%;min-height:76px;height:100%;background:var(--field);color:var(--muted);font-size:1.2rem;border-radius:14px;opacity:.6}
+  button.add:hover,button.add:focus-visible{opacity:1}
+  @media (max-width:600px){.tt{border-spacing:4px;min-width:580px}.tt thead td,.tt tbody th{width:76px}.tt small{font-size:.68rem}button.slot{padding:8px 6px;font-size:.72rem}.slot b{font-size:.82rem}}
+  .compact button.slot,.compact button.add{min-height:46px;padding:6px 8px;border-radius:10px}
+  .hint{font-size:.85rem;margin:6px 0}
+  fieldset{border:0;padding:0;margin:12px 0}
+  legend{font-size:.85rem;font-weight:600;color:var(--muted)}
+  .checks{display:flex;flex-wrap:wrap;gap:4px 18px}
+  .checks label{margin:4px 0}
+  input[type=color]{height:44px;padding:4px;cursor:pointer}
   .done{text-decoration:line-through;opacity:.65}
   @media (min-width:900px){
     #app:not([hidden]){display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);grid-template-rows:auto auto auto auto auto 1fr auto auto;column-gap:18px;align-items:start;grid-template-areas:"hello hello" "now now" "week week" "photo lessons" "export lessons" ". lessons" "hw hw" "backup backup"}
@@ -85,10 +102,15 @@
   #holidays .row,#periods .row,#hwList .row{align-items:center;justify-content:space-between;flex-wrap:nowrap;padding:8px 0;margin:0;border-top:1px solid var(--line)}
   #holidays .row>span,#periods .row>span,#hwList .row>label{flex:1}
   #app>section>button{margin-top:4px}
-  header button.icon{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.18)}
+  header button.icon{color:#fff;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.18)}
   .icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .sun,html[data-theme=dark] .moon{display:none}
   html[data-theme=dark] .sun{display:block}
+  button{color:var(--on-accent,#fff)}
+  button.quiet{color:var(--muted)}
+  header{background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 80%,#000),var(--accent))}
+  header,#hello{color:#fff}
+  section{border-radius:24px}
   /* Animations */
   @keyframes rise{from{opacity:0;transform:translateY(14px)}}
   @keyframes pop{from{opacity:0;transform:scale(.95)}}
@@ -105,6 +127,7 @@
   input:hover,select:hover{border-color:var(--accent)}
   html[data-motion=off] *{animation:none!important;transition:none!important}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  #app>section{min-width:0}
 </style>
 </head>
 <body>
@@ -132,9 +155,25 @@
 </section>
 
 <section id="weekCard">
-  <h2>My week</h2>
+  <h2 id="weekTitle">My week</h2>
   <div class="row"><label>Show week<select id="showWeek"><option>A</option><option>B</option></select></label></div>
-  <div id="grid" class="days"></div>
+  <div id="grid" class="tableWrap" tabindex="0" role="region" aria-label="Timetable"></div>
+  <p class="hint">Tap a box to add or edit a lesson.</p>
+  <details>
+    <summary>Customise timetable</summary>
+    <div class="row">
+      <label>Title<input id="lookTitle" maxlength="40" placeholder="My week"></label>
+      <label>App colour<input id="lookAccent" type="color"></label>
+    </div>
+    <fieldset><legend>Days shown (hiding a day keeps its lessons)</legend><div id="lookDays" class="checks"></div></fieldset>
+    <fieldset><legend>Show in each box</legend><div class="checks">
+      <label><input id="lookTimes" type="checkbox">Times</label>
+      <label><input id="lookRoom" type="checkbox">Room</label>
+      <label><input id="lookTeacher" type="checkbox">Teacher</label>
+      <label><input id="lookCompact" type="checkbox">Compact</label>
+    </div></fieldset>
+    <button id="lookReset" class="quiet">Reset look</button>
+  </details>
 </section>
 
 <section id="photoCard">
@@ -192,6 +231,18 @@
 </section>
 </div>
 </main>
+
+<dialog id="editor" aria-labelledby="edTitle">
+  <form id="edForm">
+    <h2 id="edTitle"></h2>
+    <label>Subject<input id="edSubject" list="subjects" required maxlength="60"></label>
+    <div class="row"><label>Day<select id="edDay"></select></label><label>Week<select id="edWeek"><option>Every week</option><option>A</option><option>B</option></select></label></div>
+    <label>Time<select id="edTime"></select></label>
+    <div class="row"><label>Room<input id="edRoom" maxlength="30"></label><label>Teacher<input id="edTeacher" maxlength="40"></label></div>
+    <label>Colour for this subject<input id="edColour" type="color"></label>
+    <button>Save</button> <button type="button" id="edCancel" class="quiet">Cancel</button> <button type="button" id="edDelete" class="quiet">Delete</button>
+  </form>
+</dialog>
 
 <dialog id="settings" aria-labelledby="setTitle">
   <h2 id="setTitle">Settings</h2>
@@ -493,7 +544,7 @@ function applyPrefs() {
 }
 function setPref(k, v) { prefs[k] = v; write("prefs", prefs); applyPrefs(); }
 for (const k of ["theme", "size"]) $(k).onchange = e => setPref(k, e.target.value);
-for (const k of ["contrast", "spacing", "motion"]) $(k).onchange = e => setPref(k, e.target.checked);
+for (const k of ["contrast", "spacing", "motion"]) $(k).onchange = e => { setPref(k, e.target.checked); applyAccent(); };
 darkQuery.addEventListener("change", applyPrefs);
 $("themeBtn").onclick = () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 $("openSettings").onclick = () => $("settings").showModal();
@@ -553,7 +604,7 @@ $("signupForm").onsubmit = e => {
 };
 $("reset").onclick = () => {
   if (!confirm("Delete your profile, lessons, settings and saved key from this browser?")) return;
-  ["profile", "lessons", "prefs", "apiKey", "geminiKey", "provider", "term", "holidays", "periods", "periodsUpdated", "homework"].forEach(forget);
+  ["profile", "lessons", "prefs", "apiKey", "geminiKey", "provider", "term", "holidays", "periods", "periodsUpdated", "homework", "look", "colours"].forEach(forget);
   location.reload();
 };
 
@@ -626,25 +677,149 @@ function drawNow() {
   $("now").replaceChildren(...out);
 }
 
+const LOOK = { title: "", accent: "#5b4ce6", days: DAYS.slice(0, 5), times: true, room: true, teacher: true, compact: false };
+const isColour = v => /^#[0-9a-f]{6}$/i.test(v);
+function cleanLook(v) {
+  const look = Object.assign({}, LOOK, v);
+  look.title = String(look.title || "").slice(0, 40);
+  if (!isColour(look.accent)) look.accent = LOOK.accent;
+  look.days = DAYS.filter(d => Array.isArray(look.days) && look.days.includes(d));
+  if (!look.days.length) look.days = LOOK.days.slice();
+  return look;
+}
+let look = cleanLook(read("look", {}));
+let colours = Object.assign({}, read("colours", {}));
+
+const textOn = hex => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return r * 299 + g * 587 + b * 114 > 150000 ? "#14172a" : "#ffffff";
+};
+const PALETTE = ["#c7d2fe", "#bae6fd", "#99f6e4", "#bbf7d0", "#fde68a", "#fed7aa", "#fecdd3", "#f5d0fe", "#ddd6fe", "#d9f99d"];
+function colourOf(subject) {
+  const key = subject.trim().toLowerCase();
+  if (Object.hasOwn(colours, key) && isColour(colours[key])) return colours[key];
+  return PALETTE[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) % PALETTE.length];
+}
+const isFree = l => /^free period$/i.test(l.subject);
+
 function drawGrid() {
   const shown = $("showWeek").value;
-  const mine = lessons.filter(l => l.subject && (l.week === "Every week" || l.week === shown));
-  const days = DAYS.filter((day, i) => i < 5 || mine.some(l => l.day === day));
-  $("grid").replaceChildren(...days.map(day => {
-    const col = make("div");
-    col.append(make("h3", day));
-    const found = mine.filter(l => l.day === day).sort(order);
-    for (const l of found) {
-      const slot = make("div", undefined, "slot");
-      slot.style.setProperty("--hue", [...l.subject.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
-      slot.append(make("b", l.subject), make("div", when(l)), make("div", [l.room, l.teacher].filter(Boolean).join(", ")));
-      if (/^free period$/i.test(l.subject)) slot.classList.add("free");
-      col.append(slot);
+  const mine = lessons.filter(l => l.week === "Every week" || l.week === shown);
+  const rows = new Map(periods.map((p, i) => [String(i + 1), { name: `Period ${i + 1}`, start: p.start, end: p.end, period: String(i + 1) }]));
+  const keyOf = l => periodOf(l) || (l.start && l.end ? `${l.start}-${l.end}` : "none");
+  for (const l of mine) {
+    const k = keyOf(l);
+    if (!rows.has(k)) rows.set(k, k === "none" ? { name: "No time", start: "", end: "", period: "" }
+      : { name: periodOf(l) ? `Period ${k}` : "Other", start: l.start, end: l.end, period: periodOf(l) });
+  }
+  const list = [...rows.entries()].sort((a, b) => (a[1].start || "99").localeCompare(b[1].start || "99") || a[1].period - b[1].period);
+  const todayName = DAYS[weekday(today())];
+  const table = make("table", undefined, look.compact ? "tt compact" : "tt");
+  const head = table.createTHead().insertRow();
+  head.append(make("td"));
+  for (const day of look.days) {
+    const th = make("th", day.slice(0, 3), day === todayName ? "today" : "");
+    th.scope = "col"; th.title = day;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const [key, info] of list) {
+    const tr = body.insertRow();
+    const th = make("th", info.name);
+    th.scope = "row";
+    if (info.start) th.append(make("small", `${info.start}-${info.end}`));
+    tr.append(th);
+    for (const day of look.days) {
+      const td = tr.insertCell();
+      if (day === todayName) td.className = "today";
+      const found = mine.filter(l => l.day === day && keyOf(l) === key);
+      for (const l of found) {
+        const name = l.subject || "Untitled";
+        const slot = make("button", undefined, isFree(l) ? "slot free" : "slot");
+        slot.type = "button";
+        if (!isFree(l)) { slot.style.background = colourOf(name); slot.style.color = textOn(colourOf(name)); }
+        slot.append(make("b", name));
+        if (look.times && l.start) slot.append(make("span", `${l.start}-${l.end}`));
+        if (look.room && l.room) slot.append(make("span", l.room));
+        if (look.teacher && l.teacher) slot.append(make("span", l.teacher));
+        slot.onclick = () => openEditor(l);
+        td.append(slot);
+      }
+      if (!found.length) {
+        const add = make("button", "+", "add");
+        add.type = "button";
+        add.setAttribute("aria-label", `Add lesson, ${day}, ${info.name}`);
+        add.onclick = () => openEditor(null, { day, start: info.start, end: info.end, period: info.period });
+        td.append(add);
+      }
     }
-    if (!found.length) col.append(make("p", "Nothing yet"));
-    return col;
+  }
+  $("grid").replaceChildren(table);
+  $("weekTitle").textContent = look.title || "My week";
+}
+
+let editing = null, draft = null;
+function openEditor(lesson, preset) {
+  editing = lesson;
+  draft = lesson || clean(Object.assign({ week: "Every week" }, preset));
+  $("edTitle").textContent = lesson ? "Edit lesson" : "Add lesson";
+  $("edDay").replaceChildren(...DAYS.map(d => new Option(d)));
+  const times = periods.map(p => `${p.start}-${p.end}`), current = draft.start ? `${draft.start}-${draft.end}` : "";
+  $("edTime").replaceChildren(new Option("Pick a time", ""),
+    ...[...new Set([...times, current].filter(Boolean))].map(t => new Option(t.replace("-", " to "), t)));
+  for (const [id, f] of [["edSubject", "subject"], ["edDay", "day"], ["edWeek", "week"], ["edRoom", "room"], ["edTeacher", "teacher"]]) $(id).value = draft[f];
+  $("edTime").value = current;
+  $("edColour").value = colourOf(draft.subject);
+  $("edColour").dataset.changed = "";
+  $("edDelete").hidden = !lesson;
+  $("editor").showModal();
+}
+$("edColour").oninput = () => { $("edColour").dataset.changed = "yes"; };
+$("edSubject").oninput = () => { if (!$("edColour").dataset.changed) $("edColour").value = colourOf($("edSubject").value); };
+$("edCancel").onclick = () => $("editor").close();
+$("edDelete").onclick = () => {
+  lessons.splice(lessons.indexOf(editing), 1);
+  $("editor").close(); save(); render();
+};
+$("edForm").onsubmit = e => {
+  e.preventDefault();
+  const before = draft.start ? `${draft.start}-${draft.end}` : "";
+  const time = $("edTime").value;
+  if (time !== before) {
+    [draft.start, draft.end] = time ? time.split("-") : ["", ""];
+    draft.period = String(periods.findIndex(p => `${p.start}-${p.end}` === time) + 1 || "");
+  }
+  for (const [id, f] of [["edSubject", "subject"], ["edDay", "day"], ["edWeek", "week"], ["edRoom", "room"], ["edTeacher", "teacher"]]) draft[f] = $(id).value.trim();
+  if ($("edColour").dataset.changed) { colours[draft.subject.toLowerCase()] = $("edColour").value; write("colours", colours); }
+  if (!editing) lessons.push(draft);
+  $("editor").close(); save(); render();
+};
+
+function applyAccent() {
+  const root = document.documentElement.style;
+  if (prefs.contrast) { root.removeProperty("--accent"); root.removeProperty("--on-accent"); }
+  else { root.setProperty("--accent", look.accent); root.setProperty("--on-accent", textOn(look.accent)); }
+}
+function showLook() {
+  $("lookTitle").value = look.title;
+  $("lookAccent").value = look.accent;
+  for (const k of ["Times", "Room", "Teacher", "Compact"]) $("look" + k).checked = look[k.toLowerCase()];
+  $("lookDays").replaceChildren(...DAYS.map(day => {
+    const label = make("label"), box = make("input");
+    box.type = "checkbox"; box.checked = look.days.includes(day);
+    box.onchange = () => setLook("days", box.checked ? [...look.days, day] : look.days.filter(d => d !== day));
+    label.append(box, day.slice(0, 3));
+    return label;
   }));
 }
+function setLook(k, v) {
+  look = cleanLook({ ...look, [k]: v });
+  write("look", look); showLook(); applyAccent(); drawGrid();
+}
+$("lookTitle").oninput = e => { look.title = e.target.value; write("look", look); $("weekTitle").textContent = look.title || "My week"; };
+$("lookAccent").onchange = e => setLook("accent", e.target.value);
+for (const k of ["Times", "Room", "Teacher", "Compact"]) $("look" + k).onchange = e => setLook(k.toLowerCase(), e.target.checked);
+$("lookReset").onclick = () => { look = cleanLook({}); colours = {}; write("look", look); write("colours", colours); showLook(); applyAccent(); drawGrid(); };
 
 function drawHolidays() {
   $("holidays").replaceChildren(...holidays.map((h, i) => removable(`${nice(ms(h.from))} to ${nice(ms(h.to))}`,
@@ -734,7 +909,7 @@ $("hwForm").onsubmit = e => {
 };
 
 $("backup").onclick = () => {
-  const data = { app: "school-timetable", lessons, term, holidays, periods, homework };
+  const data = { app: "school-timetable", lessons, term, holidays, periods, homework, look, colours };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = "timetable-backup.json";
@@ -754,6 +929,8 @@ $("restore").onchange = async () => {
     write("holidays", arr(data.holidays).map(h => ({ from: text(h.from), to: text(h.to) })).filter(h => ms(h.from) <= ms(h.to)));
     write("periods", arr(data.periods).map(p => ({ start: text(p.start), end: text(p.end) })));
     write("homework", arr(data.homework).map(h => ({ subject: text(h.subject), task: text(h.task), due: text(h.due), done: !!h.done })).filter(h => !Number.isNaN(ms(h.due))));
+    if (data.look) write("look", cleanLook(data.look));
+    if (data.colours) write("colours", Object.fromEntries(Object.entries(data.colours).filter(([, v]) => isColour(v))));
     location.reload();
   } catch { alert("That isn't a timetable backup file."); }
   finally { $("restore").value = ""; }
@@ -764,8 +941,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 setInterval(drawNow, 30000);
 
 fillTimes(); save(); render();
-drawHolidays(); drawPeriods(); drawHomework();
-applyPrefs();
+drawHolidays(); drawPeriods(); drawHomework(); showLook();
+applyPrefs(); applyAccent();
 keyState();
 showPage();
 render();
