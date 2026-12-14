@@ -531,7 +531,13 @@ function list(key) { const v = read(key, []); return Array.isArray(v) ? v : []; 
 var DAY = 86400000;
 let term = Object.assign({ from: "", to: "" }, read("term", {}));
 let holidays = list("holidays"), homework = list("homework");
-periods = list("periods");
+// Starting period times; anything you save yourself replaces these
+const DEFAULT_PERIODS = [
+  { start: "08:55", end: "09:40" }, { start: "09:45", end: "10:30" },
+  { start: "10:50", end: "11:40" }, { start: "11:45", end: "12:30" }
+];
+periods = read("periods", DEFAULT_PERIODS);
+if (!Array.isArray(periods) || !periods.length) periods = DEFAULT_PERIODS.slice();
 
 function ms(v) { return v ? Date.parse(v + "T00:00:00Z") : NaN; }
 function iso(t) { return new Date(t).toISOString().slice(0, 10); }
@@ -722,7 +728,8 @@ $("restore").onchange = async () => {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setInterval(drawNow, 30000);
 
-drawHolidays(); drawPeriods(); drawHomework(); refresh();
+fillTimes(); save(); render();
+drawHolidays(); drawPeriods(); drawHomework();
 applyPrefs();
 keyState();
 showPage();
