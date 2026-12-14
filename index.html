@@ -195,8 +195,11 @@
   <label><input id="spacing" type="checkbox">Wider text spacing</label>
   <label><input id="motion" type="checkbox">Reduce motion</label>
   <h3>Photo reading <b class="badge">Key required</b></h3>
-  <p>Get your own key from <a href="https://console.anthropic.com" target="_blank" rel="noopener" style="color:inherit">console.anthropic.com</a>. It costs money to use, and you must be 18 or over to have one. Never share it.</p>
-  <label>Claude API key<input id="key" type="password" autocomplete="off"></label>
+  <p>Use your own Claude or Gemini key. Never share it.</p>
+  <p><b>Claude</b> (<a href="https://console.anthropic.com" target="_blank" rel="noopener" style="color:inherit">get a key</a>): paid, 18 or over.<br>
+  <b>Gemini</b> (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:inherit">get a key</a>): 18 or over. Google's terms require billing to be switched on for apps offered in the UK or Europe, and don't allow apps aimed at or likely to be used by under-18s.</p>
+  <label>Photo reader<select id="provider"><option value="claude">Claude</option><option value="gemini">Gemini</option></select></label>
+  <label>API key<input id="key" type="password" autocomplete="off"></label>
   <label><input id="remember" type="checkbox">Remember my key (only on your own device)</label>
   <p id="keyStatus" role="status"></p>
   <h3>Your data</h3>
@@ -315,6 +318,45 @@ async function toBase64(file) {
   return c.toDataURL("image/jpeg", 0.9).split(",")[1];
 }
 
+const PROMPT = 'This is a school timetable. Reply with only a JSON array, one object per lesson, with keys subject, day (full English name), start and end (24-hour HH:MM), room, teacher, week ("A", "B" or "Every week"). Use "" for anything you cannot read. Do not guess.';
+
+async function askClaude(key, image) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({
+      model: "claude-sonnet-5-5",
+      max_tokens: 16000,
+      messages: [{ role: "user", content: [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
+        { type: "text", text: PROMPT }
+      ]}]
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || res.status);
+  return data.content.filter(b => b.type === "text").map(b => b.text).join("");
+}
+
+async function askGemini(key, image) {
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ contents: [{ parts: [
+      { inline_data: { mime_type: "image/jpeg", data: image } },
+      { text: PROMPT }
+    ]}]})
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || res.status);
+  return (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+}
+
 $("read").onclick = async () => {
   const file = $("photo").files[0], key = $("key").value.trim();
   if (!key) { $("status").textContent = "Add your API key in Settings first."; $("settings").showModal(); $("key").focus(); return; }
@@ -322,26 +364,8 @@ $("read").onclick = async () => {
   $("read").disabled = true;
   $("status").textContent = "Reading the timetable...";
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true"
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-5-5",
-        max_tokens: 16000,
-        messages: [{ role: "user", content: [
-          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await toBase64(file) } },
-          { type: "text", text: 'This is a school timetable. Reply with only a JSON array, one object per lesson, with keys subject, day (full English name), start and end (24-hour HH:MM), room, teacher, week ("A", "B" or "Every week"). Use "" for anything you cannot read. Do not guess.' }
-        ]}]
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || res.status);
-    const text = data.content.filter(b => b.type === "text").map(b => b.text).join("");
+    const image = await toBase64(file);
+    const text = $("provider").value === "gemini" ? await askGemini(key, image) : await askClaude(key, image);
     const found = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)).map(clean);
     const id = l => FIELDS.map(f => l[f].toLowerCase()).join("|");
     const have = new Set(lessons.map(id));
@@ -417,13 +441,19 @@ darkQuery.addEventListener("change", applyPrefs);
 $("themeBtn").onclick = () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 $("openSettings").onclick = () => $("settings").showModal();
 
+const keyName = () => $("provider").value === "gemini" ? "geminiKey" : "apiKey";
+function loadKey() {
+  $("key").value = read(keyName(), "");
+  $("remember").checked = !!$("key").value;
+  keyState();
+}
 function keyState() {
   const has = !!$("key").value.trim();
   $("keyStatus").textContent = has ? "Key added. You can read a photo." : "No key yet. You can still add lessons by hand.";
-  if (has && $("remember").checked) write("apiKey", $("key").value.trim()); else forget("apiKey");
+  if (has && $("remember").checked) write(keyName(), $("key").value.trim()); else forget(keyName());
 }
-$("key").value = read("apiKey", "");
-$("remember").checked = !!$("key").value;
+$("provider").value = read("provider", "claude") === "gemini" ? "gemini" : "claude";
+$("provider").onchange = () => { write("provider", $("provider").value); loadKey(); };
 $("key").oninput = $("remember").onchange = keyState;
 $("forgetKey").onclick = () => { $("key").value = ""; $("remember").checked = false; keyState(); };
 
@@ -463,7 +493,7 @@ $("signupForm").onsubmit = e => {
 };
 $("reset").onclick = () => {
   if (!confirm("Delete your profile, lessons, settings and saved key from this browser?")) return;
-  ["profile", "lessons", "prefs", "apiKey", "term", "holidays", "periods", "homework"].forEach(forget);
+  ["profile", "lessons", "prefs", "apiKey", "geminiKey", "provider", "term", "holidays", "periods", "homework"].forEach(forget);
   location.reload();
 };
 
@@ -629,7 +659,7 @@ setInterval(drawNow, 30000);
 
 drawHolidays(); drawPeriods(); drawHomework(); refresh();
 applyPrefs();
-keyState();
+loadKey();
 showPage();
 render();
 </script>
