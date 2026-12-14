@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Timetable">
 <title>School Timetable</title>
 <style>
   :root{color-scheme:light;--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#646a82;--line:#e4e6f0;--field:#f8f9fd;--accent:#5b4ce6;--warn:#fff3dc;--warnline:#e99a17}
@@ -44,6 +47,20 @@
   .lesson input,.lesson select{margin:0}
   .clash{background:var(--warn);border-left-color:var(--warnline)}
   #list:empty::after{content:"No lessons yet. Add one or read a photo.";display:block;text-align:center;padding:24px;color:var(--muted);border:2px dashed var(--line);border-radius:12px;margin-bottom:10px}
+
+  /* Fill the whole screen on any device */
+  body{min-height:100vh;min-height:100dvh}
+  header{padding:calc(28px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 72px max(16px,env(safe-area-inset-left))}
+  header div,main{max-width:none}
+  header div{padding:0 clamp(0px,2vw,32px)}
+  main{padding:0 max(16px,env(safe-area-inset-right),2vw) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left),2vw)}
+  #signup{max-width:520px;margin:auto}
+  @media (min-width:900px){
+    #app:not([hidden]){display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);grid-template-rows:auto auto auto auto 1fr;column-gap:18px;align-items:start}
+    #hello{grid-column:1/-1}
+    #app>section{grid-column:1}
+    #app>section:nth-of-type(3){grid-column:2;grid-row:2/-1;align-self:stretch}
+  }
 </style>
 </head>
 <body>
