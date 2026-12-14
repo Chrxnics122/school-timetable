@@ -115,6 +115,7 @@
   <form id="signupForm">
     <label>Your first name<input id="name" required maxlength="40" pattern=".*\S.*" autocomplete="given-name"></label>
     <label>School (optional)<input id="school" maxlength="80"></label>
+    <label><input id="adult" type="checkbox" required>I'm 18 or over</label>
     <button>Sign up</button>
   </form>
 </section>
@@ -482,13 +483,15 @@ $("next").onclick = () => { if (step === STEPS.length - 1) $("tutorial").close()
 $("skip").onclick = () => $("tutorial").close();
 
 function showPage() {
-  $("signup").hidden = !!profile;
-  $("app").hidden = $("nav").hidden = !profile;
-  if (profile) $("hello").textContent = `Hi ${profile.name}${profile.school ? " from " + profile.school : ""}.`;
+  const ready = !!profile?.adult;
+  $("signup").hidden = ready;
+  $("app").hidden = $("nav").hidden = !ready;
+  if (!ready && profile) { $("name").value = profile.name; $("school").value = profile.school || ""; }
+  if (ready) $("hello").textContent = `Hi ${profile.name}${profile.school ? " from " + profile.school : ""}.`;
 }
 $("signupForm").onsubmit = e => {
   e.preventDefault();
-  profile = { name: $("name").value.trim(), school: $("school").value.trim() };
+  profile = { name: $("name").value.trim(), school: $("school").value.trim(), adult: $("adult").checked };
   write("profile", profile);
   showPage();
   startTutorial();
