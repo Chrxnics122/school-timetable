@@ -195,15 +195,16 @@
   <label><input id="spacing" type="checkbox">Wider text spacing</label>
   <label><input id="motion" type="checkbox">Reduce motion</label>
   <h3>Photo reading <b class="badge">Key required</b></h3>
-  <p>Use your own Claude or Gemini key. Never share it.</p>
+  <p>Add a key for the service you want to use. Never share it.</p>
   <p><b>Claude</b> (<a href="https://console.anthropic.com" target="_blank" rel="noopener" style="color:inherit">get a key</a>): paid, 18 or over.<br>
   <b>Gemini</b> (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:inherit">get a key</a>): 18 or over. Google's terms require billing to be switched on for apps offered in the UK or Europe, and don't allow apps aimed at or likely to be used by under-18s.</p>
-  <label>Photo reader<select id="provider"><option value="claude">Claude</option><option value="gemini">Gemini</option></select></label>
-  <label>API key<input id="key" type="password" autocomplete="off"></label>
-  <label><input id="remember" type="checkbox">Remember my key (only on your own device)</label>
+  <label>Read photos with<select id="provider"><option value="claude">Claude</option><option value="gemini">Gemini</option></select></label>
+  <label>Claude API key<input id="key" type="password" autocomplete="off"></label>
+  <label>Google Gemini API key<input id="geminiKey" type="password" autocomplete="off"></label>
+  <label><input id="remember" type="checkbox">Remember my keys (only on your own device)</label>
   <p id="keyStatus" role="status"></p>
   <h3>Your data</h3>
-  <p><button id="forgetKey" class="quiet">Forget API key</button> <button id="reset" class="quiet">Delete my profile</button></p>
+  <p><button id="forgetKey" class="quiet">Forget API keys</button> <button id="reset" class="quiet">Delete my profile</button></p>
   <form method="dialog"><button>Done</button></form>
 </dialog>
 
@@ -358,8 +359,8 @@ async function askGemini(key, image) {
 }
 
 $("read").onclick = async () => {
-  const file = $("photo").files[0], key = $("key").value.trim();
-  if (!key) { $("status").textContent = "Add your API key in Settings first."; $("settings").showModal(); $("key").focus(); return; }
+  const file = $("photo").files[0], key = keyBox().value.trim();
+  if (!key) { $("status").textContent = "Add your API key in Settings first."; $("settings").showModal(); keyBox().focus(); return; }
   if (!file) { $("status").textContent = "Choose a photo first."; return; }
   $("read").disabled = true;
   $("status").textContent = "Reading the timetable...";
@@ -441,21 +442,22 @@ darkQuery.addEventListener("change", applyPrefs);
 $("themeBtn").onclick = () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 $("openSettings").onclick = () => $("settings").showModal();
 
-const keyName = () => $("provider").value === "gemini" ? "geminiKey" : "apiKey";
-function loadKey() {
-  $("key").value = read(keyName(), "");
-  $("remember").checked = !!$("key").value;
-  keyState();
-}
+const keyBox = () => $($("provider").value === "gemini" ? "geminiKey" : "key");
 function keyState() {
-  const has = !!$("key").value.trim();
-  $("keyStatus").textContent = has ? "Key added. You can read a photo." : "No key yet. You can still add lessons by hand.";
-  if (has && $("remember").checked) write(keyName(), $("key").value.trim()); else forget(keyName());
+  const name = $("provider").value === "gemini" ? "Gemini" : "Claude";
+  $("keyStatus").textContent = keyBox().value.trim() ? `${name} key added. You can read a photo.` : `No ${name} key yet. You can still add lessons by hand.`;
+  for (const [id, saved] of [["key", "apiKey"], ["geminiKey", "geminiKey"]]) {
+    const v = $(id).value.trim();
+    if (v && $("remember").checked) write(saved, v); else forget(saved);
+  }
 }
 $("provider").value = read("provider", "claude") === "gemini" ? "gemini" : "claude";
-$("provider").onchange = () => { write("provider", $("provider").value); loadKey(); };
-$("key").oninput = $("remember").onchange = keyState;
-$("forgetKey").onclick = () => { $("key").value = ""; $("remember").checked = false; keyState(); };
+$("key").value = read("apiKey", "");
+$("geminiKey").value = read("geminiKey", "");
+$("remember").checked = !!($("key").value || $("geminiKey").value);
+$("key").oninput = $("geminiKey").oninput = $("remember").onchange = keyState;
+$("provider").onchange = () => { write("provider", $("provider").value); keyState(); };
+$("forgetKey").onclick = () => { $("key").value = $("geminiKey").value = ""; $("remember").checked = false; keyState(); };
 
 const STEPS = [
   ["Welcome", "This app turns your school timetable into calendar events. Here is how it works."],
@@ -659,7 +661,7 @@ setInterval(drawNow, 30000);
 
 drawHolidays(); drawPeriods(); drawHomework(); refresh();
 applyPrefs();
-loadKey();
+keyState();
 showPage();
 render();
 </script>
