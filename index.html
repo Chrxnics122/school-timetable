@@ -55,11 +55,18 @@
   header div{padding:0 clamp(0px,2vw,32px)}
   main{padding:0 max(16px,env(safe-area-inset-right),2vw) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left),2vw)}
   #signup{max-width:520px;margin:auto}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+  .row>label,.row>input,.row>select{flex:1 1 140px;margin:0}
+  #list{margin-top:10px}
+  .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .days h3{font-size:.95rem;margin:4px 0 8px}
+  .slot{border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.85rem;background:hsl(var(--hue) 70% 90%);color:#14172a;border-left:5px solid hsl(var(--hue) 60% 40%);overflow-wrap:anywhere}
+  .slot b{display:block;font-size:.95rem}
+  .done{text-decoration:line-through;opacity:.65}
   @media (min-width:900px){
-    #app:not([hidden]){display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);grid-template-rows:auto auto auto auto 1fr;column-gap:18px;align-items:start}
-    #hello{grid-column:1/-1}
-    #app>section{grid-column:1}
-    #app>section:nth-of-type(3){grid-column:2;grid-row:2/-1;align-self:stretch}
+    #app:not([hidden]){display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);column-gap:18px;align-items:start;grid-template-areas:"hello hello" "now now" "week week" "key lessons" "photo lessons" "export lessons" "hw hw" "backup backup"}
+    #hello{grid-area:hello} #nowCard{grid-area:now} #weekCard{grid-area:week} #keyCard{grid-area:key} #photoCard{grid-area:photo}
+    #lessonsCard{grid-area:lessons;align-self:stretch} #exportCard{grid-area:export} #hwCard{grid-area:hw} #backupCard{grid-area:backup}
   }
 </style>
 </head>
@@ -81,7 +88,18 @@
 <div id="app" hidden>
 <p id="hello"></p>
 
-<section>
+<section id="nowCard">
+  <h2>Now and next</h2>
+  <div id="now" aria-live="polite"></div>
+</section>
+
+<section id="weekCard">
+  <h2>My week</h2>
+  <div class="row"><label>Show week<select id="showWeek"><option>A</option><option>B</option></select></label></div>
+  <div id="grid" class="days"></div>
+</section>
+
+<section id="keyCard">
   <h2><span>1</span>Add your Claude API key <b class="badge">Required</b></h2>
   <p>Photo reading needs your own key from <a href="https://console.anthropic.com" target="_blank" rel="noopener" style="color:inherit">console.anthropic.com</a>. It costs money to use, and you must be 18 or over to have one. Never share it.</p>
   <label>Claude API key<input id="key" type="password" autocomplete="off"></label>
@@ -89,27 +107,56 @@
   <p id="keyStatus" role="status"></p>
 </section>
 
-<section>
+<section id="photoCard">
   <h2><span>2</span>Read a photo</h2>
   <label>Timetable photo<input id="photo" type="file" accept="image/*"></label>
   <button id="read">Read photo</button>
   <p id="status" role="status"></p>
 </section>
 
-<section>
+<section id="lessonsCard">
   <h2><span>3</span>Check your lessons</h2>
   <p>Highlighted lessons clash. Changes save automatically in this browser.</p>
+  <details>
+    <summary>School day times (periods)</summary>
+    <p>Add your periods once, then pick one on a lesson to fill in its times.</p>
+    <div class="row"><label>Start<input id="pStart" type="time"></label><label>End<input id="pEnd" type="time"></label><button id="addPeriod">Add period</button></div>
+    <div id="periods"></div>
+  </details>
   <div id="list"></div>
   <p><button id="add">Add lesson</button> <button id="clear" class="quiet">Delete all</button></p>
 </section>
 
-<section>
+<section id="exportCard">
   <h2><span>4</span>Export to your calendar</h2>
   <label>First day of term (its week counts as week A)<br><input id="from" type="date"></label>
   <label>Last day of term<br><input id="to" type="date"></label>
+  <h3>Half-terms and holidays</h3>
+  <p>No lessons are added on these days. A full week off doesn't count towards the A/B rotation.</p>
+  <div class="row"><label>From<input id="hFrom" type="date"></label><label>To<input id="hTo" type="date"></label><button id="addHoliday">Add holiday</button></div>
+  <div id="holidays"></div>
   <button id="export">Download .ics file</button>
 </section>
 
+
+<section id="hwCard">
+  <h2>Homework</h2>
+  <form id="hwForm" class="row">
+    <label>Subject<input id="hwSubject" list="subjects" required></label>
+    <datalist id="subjects"></datalist>
+    <label>Task<input id="hwTask" required></label>
+    <label>Due date<input id="hwDue" type="date" required></label>
+    <button>Add homework</button>
+  </form>
+  <div id="hwList"></div>
+</section>
+
+<section id="backupCard">
+  <h2>Backup and restore</h2>
+  <p>Save a copy of your timetable, or move it to another device. Your API key is not included.</p>
+  <button id="backup">Download backup</button>
+  <label>Restore from a backup file<input id="restore" type="file" accept=".json,application/json"></label>
+</section>
 </div>
 </main>
 
@@ -139,8 +186,9 @@ const FIELDS = ["subject","day","start","end","room","teacher","week"];
 const $ = id => document.getElementById(id);
 
 let lessons = [];
+let periods = [];
 try { lessons = JSON.parse(localStorage.getItem("lessons")) || []; } catch {}
-const save = () => { try { localStorage.setItem("lessons", JSON.stringify(lessons)); } catch {} };
+const save = () => { try { localStorage.setItem("lessons", JSON.stringify(lessons)); } catch {} refresh(); };
 
 // Tidy up a lesson so times are always HH:MM
 function clean(l) {
@@ -177,6 +225,16 @@ function render() {
       el.setAttribute("aria-label", f);
       el.onchange = () => { l[f] = el.value; save(); highlight(); };
       row.append(el);
+    }
+    if (periods.length) {
+      const pick = document.createElement("select");
+      pick.setAttribute("aria-label", "period");
+      pick.add(new Option("Pick period", ""));
+      periods.forEach((p, n) => pick.add(new Option(`Period ${n + 1}`, n)));
+      const match = periods.findIndex(p => p.start === l.start && p.end === l.end);
+      pick.value = match < 0 ? "" : match;
+      pick.onchange = () => { const p = periods[pick.value]; if (p) { l.start = p.start; l.end = p.end; save(); render(); } };
+      row.append(pick);
     }
     const del = document.createElement("button");
     del.textContent = "Remove";
@@ -244,32 +302,27 @@ $("read").onclick = async () => {
 };
 
 $("export").onclick = () => {
-  const from = $("from").valueAsNumber, to = $("to").valueAsNumber;
-  if (!(from <= to)) { alert("Choose the first and last day of term."); return; }
-  const DAY = 86400000;
-  const monday = from - ((new Date(from).getUTCDay() + 6) % 7) * DAY;
-  const stamp = ms => new Date(ms).toISOString().slice(0, 10).replaceAll("-", "");
-  const esc = s => s.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+  const from = ms(term.from), to = ms(term.to);
+  if (!(from <= to) || to - from > 400 * DAY) { alert("Choose the first and last day of term (up to about a year apart)."); return; }
+  const stamp = t => iso(t).replaceAll("-", "");
+  const esc = v => v.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
   const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//School Timetable//EN"];
-  let count = 0, skipped = 0;
-  for (const l of lessons) {
-    if (!l.subject || !l.start || !l.end || l.end <= l.start) { skipped++; continue; }
-    const gap = l.week === "Every week" ? 1 : 2;
-    let date = monday + (DAYS.indexOf(l.day) + (l.week === "B" ? 7 : 0)) * DAY;
-    while (date < from) date += gap * 7 * DAY;
-    if (date > to) continue;
-    const at = t => stamp(date) + "T" + t.replace(":", "") + "00";
-    out.push("BEGIN:VEVENT",
-      "UID:" + encodeURIComponent([l.subject, l.day, l.start, l.week].join("-")) + "@timetable",
-      "DTSTAMP:" + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""),
-      "DTSTART:" + at(l.start),
-      "DTEND:" + at(l.end),
-      `RRULE:FREQ=WEEKLY;INTERVAL=${gap};UNTIL=${stamp(to)}T235959`,
-      "SUMMARY:" + esc(l.subject),
-      "LOCATION:" + esc(l.room),
-      "DESCRIPTION:" + esc(l.teacher),
-      "END:VEVENT");
-    count++;
+  const skipped = lessons.filter(l => !complete(l)).length;
+  let count = 0;
+  for (let date = from; date <= to; date += DAY) {
+    for (const l of lessonsOn(date)) {
+      const at = t => stamp(date) + "T" + t.replace(":", "") + "00";
+      out.push("BEGIN:VEVENT",
+        "UID:" + stamp(date) + "-" + encodeURIComponent([l.subject, l.start].join("-")) + "@timetable",
+        "DTSTAMP:" + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""),
+        "DTSTART:" + at(l.start),
+        "DTEND:" + at(l.end),
+        "SUMMARY:" + esc(l.subject),
+        "LOCATION:" + esc(l.room),
+        "DESCRIPTION:" + esc(l.teacher),
+        "END:VEVENT");
+      count++;
+    }
   }
   if (!count) { alert("No complete lessons fall within those dates."); return; }
   out.push("END:VCALENDAR");
@@ -324,7 +377,9 @@ const STEPS = [
   ["1. Add your API key", "This is required for reading photos. Get a key from console.anthropic.com."],
   ["2. Read a photo", "Choose a clear, straight photo of your timetable and press Read photo."],
   ["3. Check your lessons", "Fix any mistakes. You can also add lessons by hand. Highlighted lessons clash."],
-  ["4. Export", "Pick your term dates and download the file, then import it into your calendar."]
+  ["4. Export", "Pick your term dates, add holidays, then download the file and import it into your calendar."],
+  ["Your week", "Now and next shows your current lesson. My week shows the whole timetable."],
+  ["Homework and backup", "Track homework near the bottom, and download a backup so you don't lose anything."]
 ];
 let step = 0;
 function showStep() {
@@ -353,10 +408,171 @@ $("signupForm").onsubmit = e => {
 };
 $("reset").onclick = () => {
   if (!confirm("Delete your profile, lessons, settings and saved key from this browser?")) return;
-  ["profile", "lessons", "prefs", "apiKey"].forEach(forget);
+  ["profile", "lessons", "prefs", "apiKey", "term", "holidays", "periods", "homework"].forEach(forget);
   location.reload();
 };
 
+// Term, holidays, periods, homework
+function list(key) { const v = read(key, []); return Array.isArray(v) ? v : []; }
+var DAY = 86400000;
+let term = Object.assign({ from: "", to: "" }, read("term", {}));
+let holidays = list("holidays"), homework = list("homework");
+periods = list("periods");
+
+function ms(v) { return v ? Date.parse(v + "T00:00:00Z") : NaN; }
+function iso(t) { return new Date(t).toISOString().slice(0, 10); }
+const weekday = t => (new Date(t).getUTCDay() + 6) % 7;
+const mondayOf = t => t - weekday(t) * DAY;
+const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+function complete(l) { return l.subject && l.start && l.end && l.end > l.start; }
+const isHoliday = t => holidays.some(h => t >= ms(h.from) && t <= ms(h.to));
+
+function weekLetter(date) {
+  const start = mondayOf(ms(term.from));
+  if (Number.isNaN(start)) return null;
+  let n = 0;
+  for (let w = start; w < mondayOf(date); w += 7 * DAY)
+    if ([0, 1, 2, 3, 4].some(d => !isHoliday(w + d * DAY))) n++;
+  return n % 2 ? "B" : "A";
+}
+function lessonsOn(date) {
+  if (date < ms(term.from) || date > ms(term.to) || isHoliday(date)) return [];
+  const letter = weekLetter(date);
+  return lessons.filter(l => complete(l) && l.day === DAYS[weekday(date)] &&
+    (l.week === "Every week" || l.week === letter)).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function make(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+function removable(text, onRemove) {
+  const row = make("div", undefined, "row"), btn = make("button", "Remove", "quiet");
+  btn.onclick = onRemove;
+  row.append(make("span", text), btn);
+  return row;
+}
+const nice = t => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+function drawNow() {
+  const d = new Date(), t = today();
+  const time = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const line = (label, l, date) => make("p", `${label}: ${l.subject}, ${date === t ? "today" : nice(date)} ${l.start}-${l.end}${l.room ? ", room " + l.room : ""}`);
+  const out = [];
+  const current = lessonsOn(t).find(l => l.start <= time && time < l.end);
+  if (current) out.push(line("Now", current, t));
+  for (let date = t; date < t + 120 * DAY; date += DAY) {
+    const next = lessonsOn(date).find(l => date > t || l.start > time);
+    if (next) { out.push(line("Next", next, date)); break; }
+  }
+  if (!out.length) out.push(make("p", term.from ? "No upcoming lessons." : "Add your lessons and term dates to see what's next."));
+  $("now").replaceChildren(...out);
+}
+
+function drawGrid() {
+  const shown = $("showWeek").value;
+  const mine = lessons.filter(l => l.subject && (l.week === "Every week" || l.week === shown));
+  const days = DAYS.filter((day, i) => i < 5 || mine.some(l => l.day === day));
+  $("grid").replaceChildren(...days.map(day => {
+    const col = make("div");
+    col.append(make("h3", day));
+    const found = mine.filter(l => l.day === day).sort((a, b) => a.start.localeCompare(b.start));
+    for (const l of found) {
+      const slot = make("div", undefined, "slot");
+      slot.style.setProperty("--hue", [...l.subject.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
+      slot.append(make("b", l.subject), make("div", `${l.start || "?"}-${l.end || "?"}`), make("div", [l.room, l.teacher].filter(Boolean).join(", ")));
+      col.append(slot);
+    }
+    if (!found.length) col.append(make("p", "Nothing yet"));
+    return col;
+  }));
+}
+
+function drawHolidays() {
+  $("holidays").replaceChildren(...holidays.map((h, i) => removable(`${nice(ms(h.from))} to ${nice(ms(h.to))}`,
+    () => { holidays.splice(i, 1); write("holidays", holidays); drawHolidays(); refresh(); })));
+}
+function drawPeriods() {
+  $("periods").replaceChildren(...periods.map((p, i) => removable(`Period ${i + 1}: ${p.start}-${p.end}`,
+    () => { periods.splice(i, 1); write("periods", periods); drawPeriods(); render(); })));
+}
+function drawHomework() {
+  homework.sort((a, b) => a.done - b.done || a.due.localeCompare(b.due));
+  $("hwList").replaceChildren(...homework.map((h, i) => {
+    const late = !h.done && ms(h.due) < today();
+    const row = removable("", () => { homework.splice(i, 1); write("homework", homework); drawHomework(); });
+    const label = make("label"), box = make("input");
+    box.type = "checkbox"; box.checked = h.done;
+    box.onchange = () => { h.done = box.checked; write("homework", homework); drawHomework(); };
+    label.append(box, make("span", `${h.subject}: ${h.task} (due ${nice(ms(h.due))}${late ? ", overdue" : ""})`, h.done ? "done" : ""));
+    row.firstChild.replaceWith(label);
+    return row;
+  }));
+}
+function refresh() {
+  drawGrid(); drawNow();
+  $("subjects").replaceChildren(...[...new Set(lessons.map(l => l.subject).filter(Boolean))].map(v => new Option(v)));
+}
+
+for (const k of ["from", "to"]) {
+  $(k).value = term[k];
+  $(k).onchange = () => { term[k] = $(k).value; write("term", term); $("showWeek").value = weekLetter(today()) || "A"; refresh(); };
+}
+$("showWeek").value = weekLetter(today()) || "A";
+$("showWeek").onchange = drawGrid;
+$("addHoliday").onclick = () => {
+  const from = $("hFrom").value, to = $("hTo").value || from;
+  if (!from || to < from) { alert("Choose when the holiday starts and ends."); return; }
+  holidays.push({ from, to }); holidays.sort((a, b) => a.from.localeCompare(b.from));
+  write("holidays", holidays); $("hFrom").value = $("hTo").value = "";
+  drawHolidays(); refresh();
+};
+$("addPeriod").onclick = () => {
+  const start = $("pStart").value, end = $("pEnd").value;
+  if (!start || !(end > start)) { alert("Enter a start time and a later end time."); return; }
+  periods.push({ start, end }); periods.sort((a, b) => a.start.localeCompare(b.start));
+  write("periods", periods); $("pStart").value = $("pEnd").value = "";
+  drawPeriods(); render();
+};
+$("hwForm").onsubmit = e => {
+  e.preventDefault();
+  homework.push({ subject: $("hwSubject").value, task: $("hwTask").value, due: $("hwDue").value, done: false });
+  write("homework", homework); e.target.reset(); drawHomework();
+};
+
+$("backup").onclick = () => {
+  const data = { app: "school-timetable", lessons, term, holidays, periods, homework };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = "timetable-backup.json";
+  a.click();
+};
+$("restore").onchange = async () => {
+  const file = $("restore").files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== "school-timetable" || !Array.isArray(data.lessons)) throw new Error();
+    if (!confirm("Replace your current timetable with this backup?")) return;
+    const text = v => String(v || "");
+    const arr = v => Array.isArray(v) ? v : [];
+    write("lessons", data.lessons.map(clean));
+    write("term", { from: text(data.term?.from), to: text(data.term?.to) });
+    write("holidays", arr(data.holidays).map(h => ({ from: text(h.from), to: text(h.to) })).filter(h => ms(h.from) <= ms(h.to)));
+    write("periods", arr(data.periods).map(p => ({ start: text(p.start), end: text(p.end) })));
+    write("homework", arr(data.homework).map(h => ({ subject: text(h.subject), task: text(h.task), due: text(h.due), done: !!h.done })).filter(h => !Number.isNaN(ms(h.due))));
+    location.reload();
+  } catch { alert("That isn't a timetable backup file."); }
+  finally { $("restore").value = ""; }
+};
+
+// Works offline: newest version when online, saved copy when not
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+setInterval(drawNow, 30000);
+
+drawHolidays(); drawPeriods(); drawHomework(); refresh();
 applyPrefs();
 keyState();
 showPage();
