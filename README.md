@@ -22,6 +22,17 @@ The downloads aren't signed with a paid developer certificate, so your computer 
 - **Mac:** drag the app into Applications and try to open it. Then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 - **Windows:** choose **More info → Run anyway**.
 
+## More links
+
+| What | Link |
+|---|---|
+| All downloads and release page | [Desktop releases](https://github.com/Chrxnics122/school-timetable/releases/tag/desktop) |
+| Source code | [Chrxnics122/school-timetable](https://github.com/Chrxnics122/school-timetable) |
+| Report a problem | [Open an issue](https://github.com/Chrxnics122/school-timetable/issues) |
+| Get a Claude API key | [console.anthropic.com](https://console.anthropic.com) |
+| Get a Gemini API key | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| Gemini terms | [ai.google.dev/gemini-api/terms](https://ai.google.dev/gemini-api/terms) |
+
 ## Features
 
 - Weekly timetable grid with week A and B
