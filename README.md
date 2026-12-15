@@ -19,7 +19,13 @@ The older Mac version uses an engine that no longer gets security updates. Use t
 
 The downloads aren't signed with a paid developer certificate, so your computer will warn you.
 
-- **Mac:** drag the app into Applications and try to open it. Then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
+- **Mac:** drag the app into Applications. If macOS says it "can't be opened because Apple cannot check it for malicious software", open **Terminal** (press Command + Space, type "Terminal") and run this once:
+
+  ```
+  xattr -cr "/Applications/School Timetable.app"
+  ```
+
+  Then open the app as normal. This only removes the "downloaded from the internet" flag from this one app. You can also try **System Settings → Privacy & Security → Open Anyway**.
 - **Windows:** choose **More info → Run anyway**.
 
 ## More links
