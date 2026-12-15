@@ -1,0 +1,72 @@
+# School Timetable
+
+A timetable and calendar app for university students aged 18 or over. Type in your lessons or read them from a photo, then send them to your calendar.
+
+## Get the app
+
+| Platform | Link |
+|---|---|
+| Web (any device) | **[Open School Timetable](https://chrxnics122.github.io/school-timetable/)** |
+| Mac (Apple Silicon and Intel) | **[Download for Mac](https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Mac.dmg)** |
+| Windows | **[Download for Windows](https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Windows.exe)** |
+| iPhone and iPad | Open the web app in Safari, tap **Share**, then **Add to Home Screen** |
+| Android | Open the web app, then choose **Install app** or **Add to Home screen** in the browser menu |
+
+### First time opening the desktop app
+
+The downloads aren't signed with a paid developer certificate, so your computer will warn you.
+
+- **Mac:** drag the app into Applications and try to open it. Then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
+- **Windows:** choose **More info → Run anyway**.
+
+## Features
+
+- Weekly timetable grid with week A and B
+- Tap a box to add or edit a lesson
+- Your own colours, days and title
+- Read a timetable or term dates calendar from a photo, including iPhone HEIC photos
+- "Now and next" lesson
+- Holidays, period times and homework
+- Export to Google, Apple or Outlook calendar (`.ics` file)
+- Backup and restore
+- Dark mode and accessibility settings
+
+## How to use it
+
+1. Sign up with your first name. This is a profile on your device, not an online account.
+2. Add lessons by tapping the timetable, or read a photo.
+3. Add your term dates and holidays.
+4. Download the calendar file and import it into your calendar.
+
+## Reading photos
+
+Photo reading needs your own API key, added in **Settings**:
+
+- [Claude](https://console.anthropic.com): paid, 18 or over.
+- [Google Gemini](https://aistudio.google.com/apikey): 18 or over. See [Google's terms](https://ai.google.dev/gemini-api/terms), which require paid service for apps offered in the UK or Europe.
+
+AI can make mistakes, so check the results. Never put an API key in this repository.
+
+## Your data
+
+Lessons, homework and settings are saved on your device. Each browser and the desktop app keep separate copies, so use **Backup and restore** to move them. When you read a photo, it is sent to the AI service you chose.
+
+## For developers
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole web app |
+| `sw.js`, `manifest.json`, `icons/` | Offline use and installing |
+| `vendor/` | [heic-to](https://github.com/hoppergee/heic-to) for iPhone photos (LGPL-3.0, see `vendor/heic-to.LICENSE`) |
+| `desktop/` | Electron desktop app, built by GitHub Actions |
+| `worker/` | Optional Cloudflare server for one free photo read per user |
+
+### Optional shared reader
+
+The server in `worker/` keeps a Gemini key secret and limits free reads. It is **switched off** by default.
+
+1. In Cloudflare, import this repository as a Worker named `timetable-reader`, with root directory `worker`.
+2. Add a secret called `GEMINI_API_KEY`.
+3. Set `SHARED_URL` in `index.html` to the Worker's address.
+
+The per-user limit is based on an ID stored on the device, so it can be reset. `DAILY_LIMIT` in `worker/wrangler.toml` caps total reads each day.
