@@ -78,17 +78,23 @@
   button.slot.free{background:transparent;color:var(--muted);border:2px dashed var(--line);box-shadow:none}
   button.add{width:100%;min-height:76px;height:100%;background:var(--field);color:var(--muted);font-size:1.2rem;border-radius:14px;opacity:.6}
   button.add:hover,button.add:focus-visible{opacity:1}
-  /* Phones, upright or sideways: a bigger timetable */
-  @media (max-width:600px), (pointer:coarse) and (max-height:500px){
-    #weekCard{padding:18px 10px}
-    .tt{width:max-content;min-width:100%;table-layout:auto;border-spacing:6px}
-    .tt thead td,.tt tbody th{width:80px}
-    .tt thead th{font-size:1rem;padding:10px}
-    .tt tbody th{font-size:.9rem}
-    .tt small{font-size:.75rem}
-    button.slot,button.add{width:190px;min-height:112px}
-    button.slot{padding:12px;font-size:.95rem}
-    .slot b{font-size:1.15rem}
+  /* Phones: fit the whole week on screen, no sideways scrolling */
+  .short{display:none}
+  @media (max-width:600px){
+    #weekCard{padding:18px 8px}
+    .tableWrap{margin:6px 0;padding:0}
+    .tt{width:100%;min-width:0;table-layout:fixed;border-spacing:3px}
+    .tt thead td,.tt tbody th{width:46px}
+    .tt tbody th{position:static;padding:0 2px;font-size:.8rem;text-align:center}
+    .tt small{font-size:.58rem;line-height:1.2}
+    .tt .long{display:none}
+    .tt .short{display:inline}
+    .tt thead th{font-size:.7rem;letter-spacing:0;padding:6px 0}
+    button.slot,button.add{width:100%;min-height:64px;padding:5px 3px;border-radius:9px}
+    button.slot{font-size:.6rem;text-align:center;align-items:center;overflow:hidden}
+    .slot b{font-size:.72rem;line-height:1.15;hyphens:auto}
+    .slot span{display:none}
+    .slot span:nth-of-type(2){display:block}
   }
   .compact button.slot,.compact button.add{min-height:46px;padding:6px 8px;border-radius:10px}
   .hint{font-size:.85rem;margin:6px 0}
@@ -760,7 +766,8 @@ function drawGrid() {
   const body = table.createTBody();
   for (const [key, info] of list) {
     const tr = body.insertRow();
-    const th = make("th", info.name);
+    const th = make("th");
+    th.append(make("span", info.name, "long"), make("span", info.period ? "P" + info.period : info.name, "short"));
     th.scope = "row";
     if (info.start) th.append(make("small", `${info.start}-${info.end}`));
     tr.append(th);
