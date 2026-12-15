@@ -35,6 +35,18 @@ jobs:
           APP="dist/mac-universal/School Timetable.app"
           lipo -archs "$APP/Contents/MacOS/School Timetable" | grep x86_64 | grep arm64
           codesign --verify --deep --strict "$APP"
+      # Electron 32 is the last line that runs on macOS 10.15, 11 and 12
+      - name: Build the app for older Macs
+        if: runner.os == 'macOS'
+        run: |
+          npx electron-builder --mac --publish never -c.electronVersion=32.3.3 -c.directories.output=dist-older '-c.mac.artifactName=School-Timetable-Mac-Older.${ext}'
+          APP="dist-older/mac-universal/School Timetable.app"
+          lipo -archs "$APP/Contents/MacOS/School Timetable" | grep x86_64 | grep arm64
+          codesign --verify --deep --strict "$APP"
+          MIN=$(/usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "$APP/Contents/Info.plist")
+          echo "Needs macOS $MIN"
+          test "$MIN" = "10.15"
+          cp dist-older/*.dmg dist/
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ runner.os }}

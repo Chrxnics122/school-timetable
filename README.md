@@ -7,10 +7,13 @@ A timetable and calendar app for university students aged 18 or over. Type in yo
 | Platform | Link |
 |---|---|
 | Web (any device) | **[Open School Timetable](https://chrxnics122.github.io/school-timetable/)** |
-| Mac (Apple Silicon and Intel) | **[Download for Mac](https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Mac.dmg)** |
+| Mac on macOS 13 or later (Apple Silicon and Intel) | **[Download for Mac](https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Mac.dmg)** |
+| Mac on macOS 10.15 to 12 | **[Download for older Mac](https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Mac-Older.dmg)** |
 | Windows | **[Download for Windows](https://github.com/Chrxnics122/school-timetable/releases/download/desktop/School-Timetable-Windows.exe)** |
 | iPhone and iPad | Open the web app in Safari, tap **Share**, then **Add to Home Screen** |
 | Android | Open the web app, then choose **Install app** or **Add to Home screen** in the browser menu |
+
+The older Mac version uses an engine that no longer gets security updates. Use the main Mac download, or the web app, if your computer supports it.
 
 ### First time opening the desktop app
 
