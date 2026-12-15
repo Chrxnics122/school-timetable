@@ -1,0 +1,17 @@
+name = "timetable-reader"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://chrxnics122.github.io,app://timetable"
+DAILY_LIMIT = "50"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
+
+# The Gemini key is NOT written here. Add it in Cloudflare as a secret called GEMINI_API_KEY.

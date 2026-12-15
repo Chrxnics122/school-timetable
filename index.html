@@ -78,7 +78,18 @@
   button.slot.free{background:transparent;color:var(--muted);border:2px dashed var(--line);box-shadow:none}
   button.add{width:100%;min-height:76px;height:100%;background:var(--field);color:var(--muted);font-size:1.2rem;border-radius:14px;opacity:.6}
   button.add:hover,button.add:focus-visible{opacity:1}
-  @media (max-width:600px){.tt{border-spacing:4px;min-width:580px}.tt thead td,.tt tbody th{width:76px}.tt small{font-size:.68rem}button.slot{padding:8px 6px;font-size:.72rem}.slot b{font-size:.82rem}}
+  /* Phones, upright or sideways: a bigger timetable */
+  @media (max-width:600px), (pointer:coarse) and (max-height:500px){
+    #weekCard{padding:18px 10px}
+    .tt{width:max-content;min-width:100%;table-layout:auto;border-spacing:6px}
+    .tt thead td,.tt tbody th{width:80px}
+    .tt thead th{font-size:1rem;padding:10px}
+    .tt tbody th{font-size:.9rem}
+    .tt small{font-size:.75rem}
+    button.slot,button.add{width:190px;min-height:112px}
+    button.slot{padding:12px;font-size:.95rem}
+    .slot b{font-size:1.15rem}
+  }
   .compact button.slot,.compact button.add{min-height:46px;padding:6px 8px;border-radius:10px}
   .hint{font-size:.85rem;margin:6px 0}
   fieldset{border:0;padding:0;margin:12px 0}
@@ -474,15 +485,28 @@ async function askGemini(key, image, prompt) {
   return (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
 }
 
+// Address of the shared reader (see the worker folder). Empty means switched off.
+const SHARED_URL = "";
+
+async function askShared(kind, image) {
+  let user = "";
+  try { user = localStorage.getItem("sharedId") || crypto.randomUUID(); localStorage.setItem("sharedId", user); }
+  catch { throw new Error("allow browser storage to use the free read."); }
+  const res = await fetch(SHARED_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user, kind, image }) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.status);
+  return data.text;
+}
+
 $("read").onclick = async () => {
   const file = $("photo").files[0], key = keyBox().value.trim();
-  if (!key) { $("status").textContent = "Add your API key in Settings first."; $("settings").showModal(); keyBox().focus(); return; }
+  if (!key && !SHARED_URL) { $("status").textContent = "Add your API key in Settings first."; $("settings").showModal(); keyBox().focus(); return; }
   if (!file) { $("status").textContent = "Choose a photo first."; return; }
   $("read").disabled = true;
   $("status").textContent = "Reading the timetable...";
   try {
     const image = await toBase64(file);
-    const text = $("provider").value === "gemini" ? await askGemini(key, image, PROMPT) : await askClaude(key, image, PROMPT);
+    const text = !key ? await askShared("timetable", image) : $("provider").value === "gemini" ? await askGemini(key, image, PROMPT) : await askClaude(key, image, PROMPT);
     const found = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)).map(clean);
     const id = l => [...FIELDS.map(f => l[f].toLowerCase()), l.period || ""].join("|");
     const have = new Set(lessons.map(id));
@@ -870,13 +894,13 @@ const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(ms(v)) && iso
 
 $("readCal").onclick = async () => {
   const file = $("calPhoto").files[0], key = keyBox().value.trim();
-  if (!key) { $("calStatus").textContent = "Add your API key in Settings first."; $("settings").showModal(); keyBox().focus(); return; }
+  if (!key && !SHARED_URL) { $("calStatus").textContent = "Add your API key in Settings first."; $("settings").showModal(); keyBox().focus(); return; }
   if (!file) { $("calStatus").textContent = "Choose a picture of the calendar first."; return; }
   $("readCal").disabled = true;
   $("calStatus").textContent = "Reading the calendar...";
   try {
     const image = await toBase64(file);
-    const text = $("provider").value === "gemini" ? await askGemini(key, image, CAL_PROMPT) : await askClaude(key, image, CAL_PROMPT);
+    const text = !key ? await askShared("calendar", image) : $("provider").value === "gemini" ? await askGemini(key, image, CAL_PROMPT) : await askClaude(key, image, CAL_PROMPT);
     const found = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     const valid = r => r && isDate(r.from) && isDate(r.to) && r.from <= r.to;
     if (!valid(found) || !Array.isArray(found.holidays)) throw new Error("no term dates were found in that picture.");
